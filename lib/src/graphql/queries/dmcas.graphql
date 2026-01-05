@@ -1,0 +1,25 @@
+query FairuDmcas($page: Int, $perPage: Int) {
+  fairuDmcas(page: $page, perPage: $perPage) {
+    data {
+      id
+      name
+      email
+      reply
+      reply_send
+      status
+      file {
+        id
+        name
+        url
+      }
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

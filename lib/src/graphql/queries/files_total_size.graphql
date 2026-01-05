@@ -1,0 +1,3 @@
+query FairuFilesTotalSize($ids: [ID!]!) {
+  fairuFilesTotalSize(ids: $ids)
+}

@@ -1,0 +1,3 @@
+mutation CancelFairuPdfSignatureRequest($id: ID!) {
+  cancelFairuPdfSignatureRequest(id: $id)
+}

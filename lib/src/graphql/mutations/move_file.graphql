@@ -1,0 +1,3 @@
+mutation MoveFairuFile($id: ID!, $parent: ID) {
+  moveFairuFile(id: $id, parent: $parent)
+}

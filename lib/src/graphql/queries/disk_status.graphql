@@ -1,0 +1,10 @@
+query FairuDiskStatus($id: ID!) {
+  fairuDiskStatus(id: $id) {
+    id
+    syncing
+    open
+    pending
+    synced
+    failed
+  }
+}

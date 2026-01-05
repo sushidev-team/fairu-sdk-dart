@@ -1,0 +1,36 @@
+query FairuGallery($id: ID!) {
+  fairuGallery(id: $id) {
+    id
+    name
+    description
+    date
+    location
+    sorting_direction
+    sorting_field
+    copyright_text
+    active
+    exclude_from_list
+    cover_image {
+      id
+      name
+      url
+      width
+      height
+      blurhash
+    }
+    items {
+      id
+      name
+      url
+      width
+      height
+      blurhash
+      alt
+      caption
+    }
+    copyrights {
+      id
+      name
+    }
+  }
+}

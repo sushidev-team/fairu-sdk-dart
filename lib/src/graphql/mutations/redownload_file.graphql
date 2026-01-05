@@ -1,0 +1,3 @@
+mutation RedownloadFairuFile($id: ID!) {
+  redownloadFairuFile(id: $id)
+}

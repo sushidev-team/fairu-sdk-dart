@@ -1,0 +1,11 @@
+mutation DeleteFairuCopyright(
+  $id: ID!
+  $deleteAssets: Boolean
+  $deleteLicenses: Boolean
+) {
+  deleteFairuCopyright(
+    id: $id
+    deleteAssets: $deleteAssets
+    deleteLicenses: $deleteLicenses
+  )
+}

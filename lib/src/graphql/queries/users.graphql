@@ -1,0 +1,19 @@
+query FairuUsers($page: Int, $perPage: Int) {
+  fairuUsers(page: $page, perPage: $perPage) {
+    data {
+      id
+      name
+      email
+      status
+      owner
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

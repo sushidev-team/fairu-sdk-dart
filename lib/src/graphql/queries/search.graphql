@@ -1,0 +1,40 @@
+query FairuSearch(
+  $page: Int
+  $perPage: Int
+  $search: String!
+  $orderBy: String
+  $orderDirection: FairuSortingDirection
+) {
+  fairuSearch(
+    page: $page
+    perPage: $perPage
+    search: $search
+    orderBy: $orderBy
+    orderDirection: $orderDirection
+  ) {
+    data {
+      id
+      name
+      mime
+      alt
+      caption
+      blocked
+      url
+      width
+      height
+      blurhash
+      focal_point
+      created_at
+      updated_at
+      size
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

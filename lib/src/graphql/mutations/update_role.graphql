@@ -1,0 +1,9 @@
+mutation UpdateFairuRole($data: FairuRoleDTO!) {
+  updateFairuRole(data: $data) {
+    id
+    name
+    permissions
+    created_at
+    updated_at
+  }
+}

@@ -1,0 +1,3 @@
+mutation DeleteFairuLicense($id: ID!, $deleteAssets: Boolean) {
+  deleteFairuLicense(id: $id, deleteAssets: $deleteAssets)
+}

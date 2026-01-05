@@ -1,0 +1,16 @@
+mutation CompleteFairuMultipartUpload(
+  $fileId: ID!
+  $uploadId: String!
+  $parts: [FairuMultipartPartInput!]!
+) {
+  completeFairuMultipartUpload(
+    fileId: $fileId
+    uploadId: $uploadId
+    parts: $parts
+  ) {
+    id
+    upload_url
+    sync_url
+    mime
+  }
+}

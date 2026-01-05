@@ -1,0 +1,3 @@
+mutation DeleteFairuGallery($id: ID!) {
+  deleteFairuGallery(id: $id)
+}

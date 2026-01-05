@@ -1,0 +1,44 @@
+query FairuGalleries(
+  $tenants: [ID!]!
+  $page: Int
+  $perPage: Int
+  $from: String
+  $until: String
+  $search: String
+  $orderBy: String
+  $orderDirection: String
+) {
+  fairuGalleries(
+    tenants: $tenants
+    page: $page
+    perPage: $perPage
+    from: $from
+    until: $until
+    search: $search
+    orderBy: $orderBy
+    orderDirection: $orderDirection
+  ) {
+    data {
+      id
+      name
+      description
+      date
+      location
+      active
+      exclude_from_list
+      cover_image {
+        id
+        url
+        blurhash
+      }
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

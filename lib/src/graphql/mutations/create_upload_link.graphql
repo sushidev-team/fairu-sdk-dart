@@ -1,0 +1,32 @@
+mutation CreateFairuUploadLink(
+  $type: FairuUploadType
+  $download_url: String
+  $folder: ID
+  $filename: String!
+  $id: ID
+  $fileSize: Int
+  $alt: String
+  $caption: String
+  $description: String
+  $focal_point: String
+  $copyright: String
+) {
+  createFairuUploadLink(
+    type: $type
+    download_url: $download_url
+    folder: $folder
+    filename: $filename
+    id: $id
+    fileSize: $fileSize
+    alt: $alt
+    caption: $caption
+    description: $description
+    focal_point: $focal_point
+    copyright: $copyright
+  ) {
+    id
+    upload_url
+    sync_url
+    mime
+  }
+}

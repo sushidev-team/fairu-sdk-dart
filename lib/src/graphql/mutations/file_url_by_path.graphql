@@ -1,0 +1,21 @@
+mutation FairuFileUrlByPath(
+  $tenant: ID!
+  $path: String!
+  $width: Int
+  $height: Int
+  $focal_point: String
+  $withStoredFocalPoint: Boolean
+  $quality: Int
+  $version: FairuAssetVideoVersions
+) {
+  fairuFileUrlByPath(
+    tenant: $tenant
+    path: $path
+    width: $width
+    height: $height
+    focal_point: $focal_point
+    withStoredFocalPoint: $withStoredFocalPoint
+    quality: $quality
+    version: $version
+  )
+}

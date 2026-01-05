@@ -1,0 +1,7 @@
+mutation RenameFairuFile($id: ID!, $name: String!) {
+  renameFairuFile(id: $id, name: $name) {
+    id
+    name
+    url
+  }
+}

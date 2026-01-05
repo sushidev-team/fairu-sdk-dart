@@ -1,0 +1,13 @@
+mutation UpdateFairuGallery($data: FairuGalleryDTO!) {
+  updateFairuGallery(data: $data) {
+    id
+    name
+    description
+    date
+    location
+    active
+    exclude_from_list
+    sorting_field
+    sorting_direction
+  }
+}

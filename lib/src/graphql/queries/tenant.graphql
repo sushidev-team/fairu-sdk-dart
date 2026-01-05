@@ -1,0 +1,28 @@
+query FairuTenant {
+  fairuTenant {
+    id
+    name
+    avatar {
+      id
+      url
+    }
+    use_ai
+    use_ai_onupload
+    ai_language
+    force_file_alt
+    force_file_description
+    force_file_caption
+    force_filce_copyright
+    force_file_policy
+    block_files_with_error
+    force_license
+    custom_domain
+    custom_domain_verified
+    custom_domain_status
+    webhook_url
+    webhook_type
+    created_at
+    updated_at
+    trial_ends_at
+  }
+}

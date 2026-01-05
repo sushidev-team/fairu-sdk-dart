@@ -1,0 +1,55 @@
+query FairuFolder(
+  $page: Int
+  $perPage: Int
+  $folder: ID
+  $search: String
+  $globalSearch: Boolean
+  $orderBy: String
+  $orderDirection: FairuSortingDirection
+  $onlyFolder: Boolean
+) {
+  fairuFolder(
+    page: $page
+    perPage: $perPage
+    folder: $folder
+    search: $search
+    globalSearch: $globalSearch
+    orderBy: $orderBy
+    orderDirection: $orderDirection
+    onlyFolder: $onlyFolder
+  ) {
+    data {
+      ... on FairuAsset {
+        id
+        name
+        mime
+        alt
+        caption
+        blocked
+        url
+        width
+        height
+        blurhash
+        focal_point
+        created_at
+        updated_at
+        size
+      }
+      ... on FairuFolder {
+        id
+        name
+        created_at
+        updated_at
+        auto_assign_copyright
+      }
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

@@ -1,0 +1,35 @@
+query FairuDisk($id: ID!) {
+  fairuDisk(id: $id) {
+    id
+    name
+    type
+    path
+    pattern
+    delete_at_origin
+    healthy
+    syncing
+    active
+    created_at
+    updated_at
+    folder {
+      id
+      name
+    }
+    credentials {
+      ... on FairuDiskFTPCredentials {
+        ftp_host
+        ftp_port
+        ftp_username
+        ftp_password
+      }
+      ... on FairuDiskS3Credentials {
+        key
+        secret
+        region
+        bucket
+        endpoint
+        url
+      }
+    }
+  }
+}

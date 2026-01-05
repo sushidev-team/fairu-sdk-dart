@@ -1,0 +1,15 @@
+query FairuAllFilesFlat($afterCursor: String, $limit: Int) {
+  fairuAllFilesFlat(afterCursor: $afterCursor, limit: $limit) {
+    entries {
+      id
+      name
+      path
+      size
+      mime
+      isFolder
+      updatedAt
+    }
+    nextCursor
+    hasMore
+  }
+}

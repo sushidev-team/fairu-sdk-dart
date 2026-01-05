@@ -1,0 +1,21 @@
+mutation CreateFairuLicense($data: FairuLicenseDTO!) {
+  createFairuLicense(data: $data) {
+    id
+    name
+    type
+    interval
+    default
+    active
+    start
+    end
+    replace_license
+    replace_date
+    days
+    created_at
+    updated_at
+    copyright {
+      id
+      name
+    }
+  }
+}

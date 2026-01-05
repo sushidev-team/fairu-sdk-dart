@@ -1,0 +1,9 @@
+mutation StartFairuPdfSignatureRequest($id: ID!) {
+  startFairuPdfSignatureRequest(id: $id) {
+    id
+    status
+    emails
+    config_url
+    signature_id
+  }
+}

@@ -1,0 +1,15 @@
+query FairuDmca($id: ID!) {
+  fairuDmca(id: $id) {
+    id
+    name
+    email
+    reply
+    reply_send
+    status
+    file {
+      id
+      name
+      url
+    }
+  }
+}

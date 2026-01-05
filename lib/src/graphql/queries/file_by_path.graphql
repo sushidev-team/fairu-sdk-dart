@@ -1,0 +1,32 @@
+query FairuFileByPath($path: String!) {
+  fairuFileByPath(path: $path) {
+    id
+    name
+    mime
+    alt
+    caption
+    description
+    copyright_text
+    blocked
+    url
+    width
+    height
+    original_width
+    original_height
+    blurhash
+    focal_point
+    created_at
+    updated_at
+    has_error
+    versions
+    size
+    copyrights {
+      id
+      name
+    }
+    licenses {
+      id
+      name
+    }
+  }
+}

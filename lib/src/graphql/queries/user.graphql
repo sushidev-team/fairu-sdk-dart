@@ -1,0 +1,9 @@
+query FairuUser($id: ID!) {
+  fairuUser(id: $id) {
+    id
+    name
+    email
+    status
+    owner
+  }
+}

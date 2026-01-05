@@ -1,0 +1,14 @@
+mutation GetFairuMultipartPartUrl(
+  $fileId: ID!
+  $uploadId: String!
+  $partNumber: Int!
+) {
+  getFairuMultipartPartUrl(
+    fileId: $fileId
+    uploadId: $uploadId
+    partNumber: $partNumber
+  ) {
+    partNumber
+    uploadUrl
+  }
+}

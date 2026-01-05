@@ -1,0 +1,29 @@
+query FairuDisks($page: Int, $perPage: Int) {
+  fairuDisks(page: $page, perPage: $perPage) {
+    data {
+      id
+      name
+      type
+      path
+      pattern
+      delete_at_origin
+      healthy
+      syncing
+      active
+      created_at
+      updated_at
+      folder {
+        id
+        name
+      }
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

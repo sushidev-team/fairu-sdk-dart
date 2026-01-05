@@ -1,0 +1,6 @@
+mutation RenameFairuFolder($id: ID!, $name: String!) {
+  renameFairuFolder(id: $id, name: $name) {
+    id
+    name
+  }
+}

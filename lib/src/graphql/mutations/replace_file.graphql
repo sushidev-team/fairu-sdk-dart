@@ -1,0 +1,8 @@
+mutation ReplaceFairuFile($id: ID!) {
+  replaceFairuFile(id: $id) {
+    id
+    upload_url
+    sync_url
+    mime
+  }
+}

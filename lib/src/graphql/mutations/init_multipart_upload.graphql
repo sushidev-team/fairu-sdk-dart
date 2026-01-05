@@ -1,0 +1,31 @@
+mutation InitFairuMultipartUpload(
+  $filename: String!
+  $folder: ID
+  $fileSize: Int
+  $contentType: String
+  $alt: String
+  $caption: String
+  $description: String
+  $copyright: String
+) {
+  initFairuMultipartUpload(
+    filename: $filename
+    folder: $folder
+    fileSize: $fileSize
+    contentType: $contentType
+    alt: $alt
+    caption: $caption
+    description: $description
+    copyright: $copyright
+  ) {
+    id
+    uploadId
+    partSize
+    totalParts
+    sync_url
+    parts {
+      partNumber
+      uploadUrl
+    }
+  }
+}

@@ -1,0 +1,13 @@
+mutation CreateFairuPdfSignatureRequest($data: FairuFilePdfSignatureRequestDTO!) {
+  createFairuPdfSignatureRequest(data: $data) {
+    id
+    status
+    emails
+    config_url
+    signature_id
+    file {
+      id
+      name
+    }
+  }
+}

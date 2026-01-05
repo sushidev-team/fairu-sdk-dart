@@ -1,0 +1,19 @@
+query FairuRoles($page: Int, $perPage: Int) {
+  fairuRoles(page: $page, perPage: $perPage) {
+    data {
+      id
+      name
+      permissions
+      created_at
+      updated_at
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

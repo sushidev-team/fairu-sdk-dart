@@ -1,0 +1,3 @@
+mutation DeleteFairuUser($id: ID!) {
+  deleteFairuUser(id: $id)
+}

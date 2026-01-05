@@ -1,0 +1,3 @@
+mutation DeleteFairuWorkflow($id: ID!) {
+  deleteFairuWorkflow(id: $id)
+}

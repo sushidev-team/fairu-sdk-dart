@@ -1,0 +1,13 @@
+query FairuFolderByPath($path: String!) {
+  fairuFolderByPath(path: $path) {
+    id
+    name
+    created_at
+    updated_at
+    auto_assign_copyright
+    copyrights {
+      id
+      name
+    }
+  }
+}

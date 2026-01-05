@@ -1,0 +1,29 @@
+query FairuLicense($id: ID) {
+  fairuLicense(id: $id) {
+    id
+    name
+    type
+    interval
+    default
+    active
+    start
+    end
+    replace_license
+    replace_date
+    days
+    created_at
+    updated_at
+    copyright {
+      id
+      name
+    }
+    replace_license_entry {
+      id
+      name
+    }
+    replaced_by_license_entry {
+      id
+      name
+    }
+  }
+}

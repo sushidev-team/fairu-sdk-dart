@@ -1,0 +1,3 @@
+mutation DeleteFairuDisk($id: ID!) {
+  deleteFairuDisk(id: $id)
+}

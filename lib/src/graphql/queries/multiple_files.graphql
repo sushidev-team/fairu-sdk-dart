@@ -1,0 +1,18 @@
+query FairuMultipleFiles($ids: [ID!]) {
+  fairuMultipleFiles(ids: $ids) {
+    id
+    name
+    mime
+    alt
+    caption
+    blocked
+    url
+    width
+    height
+    blurhash
+    focal_point
+    created_at
+    updated_at
+    size
+  }
+}

@@ -1,0 +1,3 @@
+mutation UnblockFairuFile($id: ID!) {
+  unblockFairuFile(id: $id)
+}

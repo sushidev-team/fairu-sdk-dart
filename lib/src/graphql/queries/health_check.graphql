@@ -1,0 +1,6 @@
+query FairuHealthCheck {
+  fairuHealthCheck {
+    version
+    healthy
+  }
+}

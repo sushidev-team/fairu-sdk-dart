@@ -1,0 +1,25 @@
+mutation UpdateFairuFile($data: FairuFileDTO!) {
+  updateFairuFile(data: $data) {
+    id
+    name
+    mime
+    alt
+    caption
+    description
+    blocked
+    url
+    width
+    height
+    focal_point
+    created_at
+    updated_at
+    copyrights {
+      id
+      name
+    }
+    licenses {
+      id
+      name
+    }
+  }
+}

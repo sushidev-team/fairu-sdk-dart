@@ -1,0 +1,3 @@
+mutation DuplicateFairuFile($id: ID!, $parent: ID) {
+  duplicateFairuFile(id: $id, parent: $parent)
+}

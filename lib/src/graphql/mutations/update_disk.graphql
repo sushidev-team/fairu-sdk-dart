@@ -1,0 +1,15 @@
+mutation UpdateFairuDisk($data: FairuDiskDTO!) {
+  updateFairuDisk(data: $data) {
+    id
+    name
+    type
+    path
+    pattern
+    delete_at_origin
+    healthy
+    syncing
+    active
+    created_at
+    updated_at
+  }
+}

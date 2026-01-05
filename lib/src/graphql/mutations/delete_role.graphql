@@ -1,0 +1,3 @@
+mutation DeleteFairuRole($id: ID!) {
+  deleteFairuRole(id: $id)
+}

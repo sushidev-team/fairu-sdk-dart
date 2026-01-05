@@ -1,0 +1,28 @@
+query FairuFiles($page: Int, $perPage: Int, $folder: ID) {
+  fairuFiles(page: $page, perPage: $perPage, folder: $folder) {
+    data {
+      id
+      name
+      mime
+      alt
+      caption
+      blocked
+      url
+      width
+      height
+      blurhash
+      focal_point
+      created_at
+      updated_at
+      size
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

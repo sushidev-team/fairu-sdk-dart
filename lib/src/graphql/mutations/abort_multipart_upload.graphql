@@ -1,0 +1,3 @@
+mutation AbortFairuMultipartUpload($fileId: ID!, $uploadId: String!) {
+  abortFairuMultipartUpload(fileId: $fileId, uploadId: $uploadId)
+}

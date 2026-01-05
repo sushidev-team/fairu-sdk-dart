@@ -1,0 +1,23 @@
+query FairuCopyrights($page: Int, $perPage: Int) {
+  fairuCopyrights(page: $page, perPage: $perPage) {
+    data {
+      id
+      name
+      email
+      phone
+      website
+      active
+      blocked
+      created_at
+      updated_at
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

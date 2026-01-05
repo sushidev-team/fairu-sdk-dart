@@ -1,0 +1,23 @@
+query FairuWorkflows($page: Int, $perPage: Int) {
+  fairuWorkflows(page: $page, perPage: $perPage) {
+    data {
+      id
+      name
+      type
+      active
+      status
+      has_error
+      last_at
+      created_at
+      updated_at
+    }
+    paginatorInfo {
+      total
+      count
+      perPage
+      currentPage
+      lastPage
+      hasMorePages
+    }
+  }
+}

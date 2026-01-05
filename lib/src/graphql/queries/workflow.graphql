@@ -1,0 +1,13 @@
+query FairuWorkflow($id: ID!) {
+  fairuWorkflow(id: $id) {
+    id
+    name
+    type
+    active
+    status
+    has_error
+    last_at
+    created_at
+    updated_at
+  }
+}

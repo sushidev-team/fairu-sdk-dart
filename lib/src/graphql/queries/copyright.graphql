@@ -1,0 +1,13 @@
+query FairuCopyright($id: ID) {
+  fairuCopyright(id: $id) {
+    id
+    name
+    email
+    phone
+    website
+    active
+    blocked
+    created_at
+    updated_at
+  }
+}

@@ -1,0 +1,3 @@
+mutation InviteFairuUser($email: String!, $role: ID!) {
+  inviteFairuUser(email: $email, role: $role)
+}

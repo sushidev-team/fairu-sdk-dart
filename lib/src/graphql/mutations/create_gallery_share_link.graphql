@@ -1,0 +1,3 @@
+mutation CreateFairuGalleryShareLink($id: ID!) {
+  createFairuGalleryShareLink(id: $id)
+}

@@ -1,0 +1,37 @@
+query FairuGalleryItems(
+  $id: ID!
+  $page: Int
+  $perPage: Int
+  $orderBy: String
+  $orderDirection: String
+) {
+  fairuGallery(id: $id) {
+    id
+    itemsPaginated(
+      page: $page
+      perPage: $perPage
+      orderBy: $orderBy
+      orderDirection: $orderDirection
+    ) {
+      data {
+        id
+        name
+        url
+        width
+        height
+        blurhash
+        alt
+        caption
+        mime
+      }
+      paginatorInfo {
+        total
+        count
+        perPage
+        currentPage
+        lastPage
+        hasMorePages
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+mutation UpdateFairuWorkflow($data: FairuWorkflowDTO!) {
+  updateFairuWorkflow(data: $data) {
+    id
+    name
+    type
+    active
+    status
+    has_error
+    created_at
+    updated_at
+  }
+}
