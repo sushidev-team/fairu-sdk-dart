@@ -9,14 +9,16 @@ class FairuClient {
   final FairuClientConfig config;
   late final GraphQLClient _client;
 
-  FairuClient({required this.config}) {
+  late final _AuthenticatedHttpClient _transport;
+  FairuClient({required this.config, http.Client? httpClient}) {
+    _transport = _AuthenticatedHttpClient(config, httpClient ?? http.Client());
     _client = _createClient();
   }
 
   GraphQLClient _createClient() {
     final httpLink = HttpLink(
       config.url,
-      httpClient: _AuthenticatedHttpClient(config),
+      httpClient: _transport,
     );
 
     return GraphQLClient(
@@ -70,6 +72,8 @@ class FairuClient {
     return result;
   }
 
+  void close() => _transport.close();
+
   /// Clear the cache.
   void clearCache() {
     _client.cache.store.reset();
@@ -79,9 +83,9 @@ class FairuClient {
 /// HTTP client that automatically adds authentication headers.
 class _AuthenticatedHttpClient extends http.BaseClient {
   final FairuClientConfig config;
-  final http.Client _inner = http.Client();
+  final http.Client _inner;
 
-  _AuthenticatedHttpClient(this.config);
+  _AuthenticatedHttpClient(this.config, this._inner);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {

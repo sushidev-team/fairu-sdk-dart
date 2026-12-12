@@ -239,7 +239,7 @@ class AssetOperations {
     ''';
 
     final result = await _client.query(query, variables: {'ids': ids});
-    return result.data?['fairuFilesTotalSize'] as int? ?? 0;
+    return (result.data?['fairuFilesTotalSize'] as num?)?.toInt() ?? 0;
   }
 
   /// Update an asset.

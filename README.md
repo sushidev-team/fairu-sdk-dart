@@ -2,6 +2,46 @@
 
 Official Dart/Flutter SDK for the [Fairu](https://fairu.app) Digital Asset Management API.
 
+## GraphQL quickstart for agents
+
+[Dart & Flutter guide](https://fairu.app/docs/en/integrations/sdks/dart) · [Local operation catalog](operations.json) · [Synthetic fixtures](test/fixtures.json)
+
+The development snapshot covers 64 public queries and 104 mutations. The two federation transport fields from older schemas are outside this catalog. Recheck the target server before upgrading. Keep long-lived credentials server-side. The example uses runtime credentials and reads one page.
+
+Use short-lived user credentials in Flutter. `ApiOperations.discover(term: 'FilesCursor')` works offline. The client parses each GraphQL document on first use and reuses it within the isolate. Simple uploads stream files from disk.
+
+```dart
+import 'package:fairu_sdk_dart/fairu_sdk_dart.dart';
+
+Future<List<dynamic>> listFiles(Future<String?> Function() getToken) async {
+  final sdk = FairuSdk(config: FairuClientConfig(
+    url: 'https://api.fairu.app/graphql', getToken: getToken,
+  ));
+  try {
+    final page = await sdk.api.execute('fairuFilesCursor', {'first': 25});
+    return page?['data'] as List<dynamic>? ?? [];
+  } finally {
+    sdk.close();
+  }
+}
+```
+
+For multiple requests keep the client open until the session ends. Read `page['pageInfo']` before closing. `execute` returns the field value and throws `FairuError` on API errors.
+
+Pass the returned end cursor as `after` only if there is another page. Keep the same folder and stop on a missing or repeated cursor. Start with `fairuFilesCursor` for incremental reads. For an upload, request `createFairuUploadLink`, PUT bytes to the returned URL without the GraphQL authorization header, then use the sync URL if provided. Keep temporary URLs out of logs.
+
+### Offline verification
+
+Run in this checkout after installing dependencies. The benchmark excludes live API latency.
+
+```sh
+dart test
+dart analyze
+dart tool/benchmark.dart
+```
+
+Regenerate with `dart tool/generate.dart` after reviewing the schema and source metadata. Refresh operations.json and tests from the same public schema snapshot.
+
 ## Features
 
 - **Asset Management** - Query, update, delete, block/unblock files
@@ -10,7 +50,7 @@ Official Dart/Flutter SDK for the [Fairu](https://fairu.app) Digital Asset Manag
 - **Copyright & License Management** - Full CRUD operations
 - **File Uploads** - Simple and multipart uploads with progress tracking
 - **FileProxy URL Builder** - Fluent API for image transformations (resize, crop, format conversion)
-- **Type-safe** - Full type definitions for all operations
+- **Schema catalog** - Checked operations with dynamic GraphQL results
 - **Error Handling** - Structured error classes for validation, authentication, and GraphQL errors
 
 ## Installation

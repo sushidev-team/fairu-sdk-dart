@@ -1,0 +1,697 @@
+{
+  "fairuFile": {
+    "__typename": "Query",
+    "fairuFile": {
+      "__typename": "FairuAsset",
+      "id": "demo",
+      "name": "demo",
+      "mime": "image/png",
+      "alt": "demo",
+      "caption": "demo",
+      "description": "demo",
+      "copyright_text": "demo",
+      "blocked": true,
+      "url": "https://example.test/demo",
+      "width": 1,
+      "height": 1,
+      "original_width": 1,
+      "original_height": 1,
+      "blurhash": "demo",
+      "focal_point": "demo",
+      "created_at": "demo",
+      "updated_at": "demo",
+      "has_error": true,
+      "versions": [
+        "LOW"
+      ],
+      "size": 1,
+      "copyrights": [
+        {
+          "__typename": "FairuCopyright",
+          "id": "demo",
+          "name": "demo",
+          "email": "demo",
+          "active": true
+        }
+      ],
+      "licenses": [
+        {
+          "__typename": "FairuLicense",
+          "id": "demo",
+          "name": "demo",
+          "type": "STANDARD",
+          "active": true,
+          "start": "demo",
+          "end": "demo"
+        }
+      ]
+    }
+  },
+  "fairuFileByPath": {
+    "__typename": "Query",
+    "fairuFileByPath": {
+      "__typename": "FairuAsset",
+      "id": "demo",
+      "name": "demo",
+      "mime": "image/png",
+      "alt": "demo",
+      "caption": "demo",
+      "description": "demo",
+      "blocked": true,
+      "url": "https://example.test/demo",
+      "width": 1,
+      "height": 1,
+      "blurhash": "demo",
+      "focal_point": "demo",
+      "created_at": "demo",
+      "updated_at": "demo",
+      "size": 1
+    }
+  },
+  "fairuFiles": {
+    "__typename": "Query",
+    "fairuFiles": {
+      "__typename": "FairuAssetList",
+      "data": [
+        {
+          "__typename": "FairuAsset",
+          "id": "demo",
+          "name": "demo",
+          "mime": "image/png",
+          "alt": "demo",
+          "caption": "demo",
+          "blocked": true,
+          "url": "https://example.test/demo",
+          "width": 1,
+          "height": 1,
+          "blurhash": "demo",
+          "focal_point": "demo",
+          "created_at": "demo",
+          "updated_at": "demo",
+          "size": 1
+        }
+      ],
+      "paginatorInfo": {
+        "__typename": "DefaultPaginator",
+        "total": 1,
+        "count": 1,
+        "perPage": 1,
+        "currentPage": 1,
+        "lastPage": 1,
+        "hasMorePages": true
+      }
+    }
+  },
+  "fairuSearch": {
+    "__typename": "Query",
+    "fairuSearch": {
+      "__typename": "FairuAssetList",
+      "data": [
+        {
+          "__typename": "FairuAsset",
+          "id": "demo",
+          "name": "demo",
+          "mime": "image/png",
+          "alt": "demo",
+          "caption": "demo",
+          "blocked": true,
+          "url": "https://example.test/demo",
+          "width": 1,
+          "height": 1,
+          "blurhash": "demo",
+          "focal_point": "demo",
+          "created_at": "demo",
+          "updated_at": "demo",
+          "size": 1
+        }
+      ],
+      "paginatorInfo": {
+        "__typename": "DefaultPaginator",
+        "total": 1,
+        "count": 1,
+        "perPage": 1,
+        "currentPage": 1,
+        "lastPage": 1,
+        "hasMorePages": true
+      }
+    }
+  },
+  "fairuMultipleFiles": {
+    "__typename": "Query",
+    "fairuMultipleFiles": [
+      {
+        "__typename": "FairuAsset",
+        "id": "demo",
+        "name": "demo",
+        "mime": "image/png",
+        "alt": "demo",
+        "caption": "demo",
+        "blocked": true,
+        "url": "https://example.test/demo",
+        "width": 1,
+        "height": 1,
+        "blurhash": "demo",
+        "focal_point": "demo",
+        "created_at": "demo",
+        "updated_at": "demo",
+        "size": 1
+      }
+    ]
+  },
+  "fairuFilesTotalSize": {
+    "__typename": "Query",
+    "fairuFilesTotalSize": 4294967296.0
+  },
+  "updateFairuFile": {
+    "__typename": "Mutation",
+    "updateFairuFile": {
+      "__typename": "FairuAsset",
+      "id": "demo",
+      "name": "demo",
+      "mime": "image/png",
+      "alt": "demo",
+      "caption": "demo",
+      "description": "demo",
+      "blocked": true,
+      "url": "https://example.test/demo",
+      "focal_point": "demo",
+      "updated_at": "demo"
+    }
+  },
+  "deleteFairuFile": {
+    "__typename": "Mutation",
+    "deleteFairuFile": true
+  },
+  "blockFairuFile": {
+    "__typename": "Mutation",
+    "blockFairuFile": true
+  },
+  "unblockFairuFile": {
+    "__typename": "Mutation",
+    "unblockFairuFile": true
+  },
+  "renameFairuFile": {
+    "__typename": "Mutation",
+    "renameFairuFile": {
+      "__typename": "FairuAsset",
+      "id": "demo",
+      "name": "demo",
+      "url": "https://example.test/demo"
+    }
+  },
+  "moveFairuFile": {
+    "__typename": "Mutation",
+    "moveFairuFile": true
+  },
+  "duplicateFairuFile": {
+    "__typename": "Mutation",
+    "duplicateFairuFile": true
+  },
+  "fairuGallery": {
+    "__typename": "Query",
+    "fairuGallery": {
+      "__typename": "FairuGallery",
+      "id": "demo",
+      "name": "demo",
+      "description": "demo",
+      "date": "demo",
+      "location": "demo",
+      "sorting_direction": "demo",
+      "sorting_field": "demo",
+      "copyright_text": "demo",
+      "active": true,
+      "exclude_from_list": true,
+      "cover_image": {
+        "__typename": "FairuAsset",
+        "id": "demo",
+        "name": "demo",
+        "url": "https://example.test/demo",
+        "width": 1,
+        "height": 1,
+        "blurhash": "demo"
+      },
+      "items": [
+        {
+          "__typename": "FairuAsset",
+          "id": "demo",
+          "name": "demo",
+          "url": "https://example.test/demo",
+          "width": 1,
+          "height": 1,
+          "blurhash": "demo",
+          "alt": "demo",
+          "caption": "demo"
+        }
+      ],
+      "copyrights": [
+        {
+          "__typename": "FairuCopyright",
+          "id": "demo",
+          "name": "demo"
+        }
+      ]
+    }
+  },
+  "fairuGalleries": {
+    "__typename": "Query",
+    "fairuGalleries": {
+      "__typename": "FairuGalleryList",
+      "data": [
+        {
+          "__typename": "FairuGallery",
+          "id": "demo",
+          "name": "demo",
+          "description": "demo",
+          "date": "demo",
+          "location": "demo",
+          "active": true,
+          "exclude_from_list": true,
+          "cover_image": {
+            "__typename": "FairuAsset",
+            "id": "demo",
+            "url": "https://example.test/demo",
+            "blurhash": "demo"
+          }
+        }
+      ],
+      "paginatorInfo": {
+        "__typename": "DefaultPaginator",
+        "total": 1,
+        "count": 1,
+        "perPage": 1,
+        "currentPage": 1,
+        "lastPage": 1,
+        "hasMorePages": true
+      }
+    }
+  },
+  "createFairuGallery": {
+    "__typename": "Mutation",
+    "createFairuGallery": {
+      "__typename": "FairuGallery",
+      "id": "demo",
+      "name": "demo",
+      "description": "demo",
+      "date": "demo",
+      "location": "demo",
+      "active": true,
+      "exclude_from_list": true,
+      "sorting_field": "demo",
+      "sorting_direction": "demo"
+    }
+  },
+  "updateFairuGallery": {
+    "__typename": "Mutation",
+    "updateFairuGallery": {
+      "__typename": "FairuGallery",
+      "id": "demo",
+      "name": "demo",
+      "description": "demo",
+      "date": "demo",
+      "location": "demo",
+      "active": true,
+      "exclude_from_list": true,
+      "sorting_field": "demo",
+      "sorting_direction": "demo"
+    }
+  },
+  "deleteFairuGallery": {
+    "__typename": "Mutation",
+    "deleteFairuGallery": true
+  },
+  "createFairuGalleryShareLink": {
+    "__typename": "Mutation",
+    "createFairuGalleryShareLink": "demo"
+  },
+  "fairuCopyright": {
+    "__typename": "Query",
+    "fairuCopyright": {
+      "__typename": "FairuCopyright",
+      "id": "demo",
+      "name": "demo",
+      "email": "demo",
+      "phone": "demo",
+      "website": "demo",
+      "active": true,
+      "blocked": true,
+      "created_at": "demo",
+      "updated_at": "demo"
+    }
+  },
+  "fairuCopyrights": {
+    "__typename": "Query",
+    "fairuCopyrights": {
+      "__typename": "FairuCopyrightList",
+      "data": [
+        {
+          "__typename": "FairuCopyright",
+          "id": "demo",
+          "name": "demo",
+          "email": "demo",
+          "phone": "demo",
+          "website": "demo",
+          "active": true,
+          "blocked": true,
+          "created_at": "demo",
+          "updated_at": "demo"
+        }
+      ],
+      "paginatorInfo": {
+        "__typename": "DefaultPaginator",
+        "total": 1,
+        "count": 1,
+        "perPage": 1,
+        "currentPage": 1,
+        "lastPage": 1,
+        "hasMorePages": true
+      }
+    }
+  },
+  "createFairuCopyright": {
+    "__typename": "Mutation",
+    "createFairuCopyright": {
+      "__typename": "FairuCopyright",
+      "id": "demo",
+      "name": "demo",
+      "email": "demo",
+      "phone": "demo",
+      "website": "demo",
+      "active": true,
+      "blocked": true,
+      "created_at": "demo",
+      "updated_at": "demo"
+    }
+  },
+  "updateFairuCopyright": {
+    "__typename": "Mutation",
+    "updateFairuCopyright": {
+      "__typename": "FairuCopyright",
+      "id": "demo",
+      "name": "demo",
+      "email": "demo",
+      "phone": "demo",
+      "website": "demo",
+      "active": true,
+      "blocked": true,
+      "created_at": "demo",
+      "updated_at": "demo"
+    }
+  },
+  "deleteFairuCopyright": {
+    "__typename": "Mutation",
+    "deleteFairuCopyright": true
+  },
+  "fairuLicense": {
+    "__typename": "Query",
+    "fairuLicense": {
+      "__typename": "FairuLicense",
+      "id": "demo",
+      "name": "demo",
+      "type": "STANDARD",
+      "interval": 1,
+      "default": true,
+      "active": true,
+      "start": "demo",
+      "end": "demo",
+      "replace_license": true,
+      "replace_date": "demo",
+      "days": 1,
+      "created_at": "demo",
+      "updated_at": "demo",
+      "copyright": {
+        "__typename": "FairuCopyright",
+        "id": "demo",
+        "name": "demo"
+      }
+    }
+  },
+  "fairuLicenses": {
+    "__typename": "Query",
+    "fairuLicenses": {
+      "__typename": "FairuLicenseList",
+      "data": [
+        {
+          "__typename": "FairuLicense",
+          "id": "demo",
+          "name": "demo",
+          "type": "STANDARD",
+          "interval": 1,
+          "default": true,
+          "active": true,
+          "start": "demo",
+          "end": "demo",
+          "replace_license": true,
+          "replace_date": "demo",
+          "days": 1,
+          "created_at": "demo",
+          "updated_at": "demo",
+          "copyright": {
+            "__typename": "FairuCopyright",
+            "id": "demo",
+            "name": "demo"
+          }
+        }
+      ],
+      "paginatorInfo": {
+        "__typename": "DefaultPaginator",
+        "total": 1,
+        "count": 1,
+        "perPage": 1,
+        "currentPage": 1,
+        "lastPage": 1,
+        "hasMorePages": true
+      }
+    }
+  },
+  "createFairuLicense": {
+    "__typename": "Mutation",
+    "createFairuLicense": {
+      "__typename": "FairuLicense",
+      "id": "demo",
+      "name": "demo",
+      "type": "STANDARD",
+      "interval": 1,
+      "default": true,
+      "active": true,
+      "start": "demo",
+      "end": "demo",
+      "replace_license": true,
+      "replace_date": "demo",
+      "days": 1,
+      "created_at": "demo",
+      "updated_at": "demo"
+    }
+  },
+  "updateFairuLicense": {
+    "__typename": "Mutation",
+    "updateFairuLicense": {
+      "__typename": "FairuLicense",
+      "id": "demo",
+      "name": "demo",
+      "type": "STANDARD",
+      "interval": 1,
+      "default": true,
+      "active": true,
+      "start": "demo",
+      "end": "demo",
+      "replace_license": true,
+      "replace_date": "demo",
+      "days": 1,
+      "created_at": "demo",
+      "updated_at": "demo"
+    }
+  },
+  "deleteFairuLicense": {
+    "__typename": "Mutation",
+    "deleteFairuLicense": true
+  },
+  "fairuFolder": {
+    "__typename": "Query",
+    "fairuFolder": {
+      "__typename": "FairuFolderList",
+      "data": [
+        {
+          "__typename": "FairuAsset",
+          "id": "demo",
+          "name": "demo",
+          "mime": "image/png",
+          "alt": "demo",
+          "caption": "demo",
+          "blocked": true,
+          "url": "https://example.test/demo",
+          "width": 1,
+          "height": 1,
+          "blurhash": "demo",
+          "focal_point": "demo",
+          "created_at": "demo",
+          "updated_at": "demo",
+          "size": 1
+        }
+      ],
+      "paginatorInfo": {
+        "__typename": "DefaultPaginator",
+        "total": 1,
+        "count": 1,
+        "perPage": 1,
+        "currentPage": 1,
+        "lastPage": 1,
+        "hasMorePages": true
+      }
+    }
+  },
+  "fairuFolderByPath": {
+    "__typename": "Query",
+    "fairuFolderByPath": {
+      "__typename": "FairuFolder",
+      "id": "demo",
+      "name": "demo",
+      "created_at": "demo",
+      "updated_at": "demo",
+      "auto_assign_copyright": true,
+      "copyrights": [
+        {
+          "__typename": "FairuCopyright",
+          "id": "demo",
+          "name": "demo"
+        }
+      ]
+    }
+  },
+  "createFairuFolder": {
+    "__typename": "Mutation",
+    "createFairuFolder": {
+      "__typename": "FairuFolder",
+      "id": "demo",
+      "name": "demo",
+      "created_at": "demo",
+      "updated_at": "demo",
+      "auto_assign_copyright": true
+    }
+  },
+  "updateFairuFolder": {
+    "__typename": "Mutation",
+    "updateFairuFolder": {
+      "__typename": "FairuFolder",
+      "id": "demo",
+      "name": "demo",
+      "created_at": "demo",
+      "updated_at": "demo",
+      "auto_assign_copyright": true
+    }
+  },
+  "deleteFairuFolder": {
+    "__typename": "Mutation",
+    "deleteFairuFolder": true
+  },
+  "renameFairuFolder": {
+    "__typename": "Mutation",
+    "renameFairuFolder": {
+      "__typename": "FairuFolder",
+      "id": "demo",
+      "name": "demo"
+    }
+  },
+  "moveFairuFolder": {
+    "__typename": "Mutation",
+    "moveFairuFolder": true
+  },
+  "fairuTenant": {
+    "__typename": "Query",
+    "fairuTenant": {
+      "__typename": "FairuTenant",
+      "id": "demo",
+      "name": "demo",
+      "use_ai": true,
+      "use_ai_onupload": true,
+      "ai_language": "demo",
+      "force_file_alt": true,
+      "force_file_description": true,
+      "force_file_caption": true,
+      "force_filce_copyright": true,
+      "force_file_policy": true,
+      "block_files_with_error": true,
+      "force_license": true,
+      "custom_domain": "demo",
+      "custom_domain_verified": true,
+      "custom_domain_status": "NONE",
+      "created_at": "demo",
+      "updated_at": "demo",
+      "trial_ends_at": "demo"
+    }
+  },
+  "updateFairuTenant": {
+    "__typename": "Mutation",
+    "updateFairuTenant": {
+      "__typename": "FairuTenant",
+      "id": "demo",
+      "name": "demo",
+      "use_ai": true,
+      "force_file_policy": true,
+      "custom_domain": "demo"
+    }
+  },
+  "fairuHealthCheck": {
+    "__typename": "Query",
+    "fairuHealthCheck": {
+      "__typename": "FairuHealthStatus",
+      "version": "demo",
+      "healthy": true
+    }
+  },
+  "fairuSupportedDomains": {
+    "__typename": "Query",
+    "fairuSupportedDomains": [
+      "demo"
+    ]
+  },
+  "createFairuUploadLink": {
+    "__typename": "Mutation",
+    "createFairuUploadLink": {
+      "__typename": "FairuUploadLink",
+      "id": "demo",
+      "upload_url": "https://example.test/demo",
+      "sync_url": "https://example.test/demo",
+      "mime": "image/png"
+    }
+  },
+  "initFairuMultipartUpload": {
+    "__typename": "Mutation",
+    "initFairuMultipartUpload": {
+      "__typename": "FairuMultipartUploadInit",
+      "id": "demo",
+      "uploadId": "demo",
+      "partSize": 1,
+      "totalParts": 1,
+      "sync_url": "https://example.test/demo",
+      "parts": [
+        {
+          "__typename": "FairuMultipartPart",
+          "partNumber": 1,
+          "uploadUrl": "https://example.test/demo"
+        }
+      ]
+    }
+  },
+  "getFairuMultipartPartUrl": {
+    "__typename": "Mutation",
+    "getFairuMultipartPartUrl": {
+      "__typename": "FairuMultipartPart",
+      "partNumber": 1,
+      "uploadUrl": "https://example.test/demo"
+    }
+  },
+  "completeFairuMultipartUpload": {
+    "__typename": "Mutation",
+    "completeFairuMultipartUpload": {
+      "__typename": "FairuUploadLink",
+      "id": "demo",
+      "upload_url": "https://example.test/demo",
+      "sync_url": "https://example.test/demo",
+      "mime": "image/png"
+    }
+  },
+  "abortFairuMultipartUpload": {
+    "__typename": "Mutation",
+    "abortFairuMultipartUpload": true
+  }
+}

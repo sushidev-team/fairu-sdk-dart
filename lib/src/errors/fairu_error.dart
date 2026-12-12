@@ -44,12 +44,12 @@ class FairuError implements Exception {
     // Handle link/network errors
     if (exception.linkException != null) {
       return FairuError(
-        'Network error: ${exception.linkException}',
+        'Fairu network request failed',
         code: 'NETWORK_ERROR',
       );
     }
 
-    return FairuError(exception.toString());
+    return FairuError('Fairu request failed');
   }
 
   /// Check if this error is a network error.
