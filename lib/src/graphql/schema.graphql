@@ -1,5 +1,10 @@
+directive @key(fields: String!) repeatable on OBJECT | INTERFACE
+
 "Defines the type of a workflow structure"
 scalar WorkflowStructure
+
+"Arbitrary JSON data"
+scalar JSON
 
 enum FairuUploadType {
   STANDARD
@@ -9,6 +14,50 @@ enum FairuUploadType {
 enum FairuSortingDirection {
   ASC
   DESC
+}
+
+"The kind of value a custom metadata field holds."
+enum FairuFieldType {
+  TEXT
+  TEXTAREA
+  SELECT
+  MULTI_SELECT
+  DATE
+  URL
+  NUMBER
+  BOOLEAN
+}
+
+"""
+How a blueprint reached the asset it applies to: pinned to the asset itself,
+contributed by one of its folders, or applied across the whole workspace.
+"""
+enum FairuBlueprintSource {
+  DIRECT
+  INHERITED
+  AUTOMATIC
+}
+
+"""
+How a blueprint finds the assets it governs.
+
+MANUAL is the default and reaches an asset only where the blueprint is attached
+to one of its folders or pinned to the asset itself. ALL reaches every asset in
+the workspace with nothing to attach — which also means that turning it on
+re-evaluates the completeness flag of the entire library.
+"""
+enum FairuBlueprintApplies {
+  MANUAL
+  ALL
+}
+
+"""
+Whether an option list is a workspace-wide catalog several fields may point at,
+or the private list behind one field.
+"""
+enum FairuCatalogScope {
+  SHARED
+  FIELD
 }
 
 enum FairuLicenseType {
@@ -45,7 +94,7 @@ enum FairuDiskType {
   S3
 }
 
-enum FairuWebhookType {
+enum FairuWebhookAuthType {
   NONE
   BASIC
   BEARER
@@ -74,6 +123,8 @@ enum FairuAssetVideoVersions {
   LOW
   MEDIUM
   HIGH
+  P720
+  P1080
 }
 
 enum FairuDmcaStatus {
@@ -109,20 +160,137 @@ type FairuAsset @key(fields: "id") {
   description(raw: Boolean): String
   copyrights: [FairuCopyright!]
   copyright_text: String
+  copyright_year: Int
+  tags: [FairuTag!]
   licenses: [FairuLicense!]
   blocked: Boolean
-  url(width: Int, height: Int, focal_point: String, withStoredFocalPoint: Boolean, quality: Int, version: FairuAssetVideoVersions, sign: Int): String
+  archived: Boolean
+
+  """
+  Whether the signed-in person keeps this asset at hand.
+
+  A favourite belongs to a person, not to a workspace, so this answers `null`
+  when the request is authenticated by a workspace API key or a Raku
+  credential — a machine has no shortlist. `false` means a signed-in person
+  has not starred it.
+  """
+  favorite: Boolean
+
+  "The state this asset is in, out of the set the workspace defined."
+  label: FairuLabel
+
+  "Whether this asset was generated or manipulated by AI (EU AI Act labeling)."
+  ai_generated: Boolean
+
+  "How the AI marker was determined: c2pa, iptc, credit, software, sd_parameters or manual."
+  ai_provenance_source: String
+
+  "The metadata value the AI detection matched on."
+  ai_provenance_detail: String
+
+  "Whether the stored description was written by AI and not yet replaced by a person."
+  description_ai_generated: Boolean
+
+  """
+  The delivery URL. `watermark: false` signs this exact rendition so it is
+  delivered without the visible watermark (`wm=0&wms=…`). It is honoured only
+  for callers allowed to update the workspace while it has the visible
+  watermark add-on; for everyone else the argument is ignored.
+  """
+  url(width: Int, height: Int, focal_point: String, withStoredFocalPoint: Boolean, quality: Int, version: FairuAssetVideoVersions, sign: Int, watermark: Boolean): String
   width: Int
   height: Int
   original_width: Int
   original_height: Int
+
+  """
+  How long the media runs, in seconds, with millisecond precision.
+
+  Null for anything that is not audio or video, for media uploaded before the
+  length was recorded, and for media whose length could not be read at all —
+  a player should fall back to what the browser measures rather than show a
+  zero.
+
+  Not owner-only: the number is what a podcast client puts next to an episode
+  before anyone has agreed to download it.
+  """
+  duration: Float
+
+  """
+  What the file's own IPTC block says: creator, credit, copyright notice,
+  usage terms and the rest of the allow-list in `App\\Services\\IptcReader`.
+
+  Owner-only, unlike `duration`. A credit line is meant to be shown and a
+  licence is meant to be read, but the same record carries `instructions` —
+  an editor's private note to the desk — and the city a picture was taken in.
+  Handing the block to every caller would publish the internal half to reach
+  the public one; a workspace that wants a credit line rendered can ask for it
+  and choose what to print.
+
+  Null while the file has not been read, and for a workspace that has not
+  switched `use_iptc_metadata` on.
+  """
+  iptc: JSON
   blurhash: String
+
+  "Stored crop focus, available to public image consumers. Null when unset."
   focal_point: String
-  created_at: String
-  updated_at: String
+  created_at: DateTime
+  updated_at: DateTime
   has_error: Boolean
+
+  """
+  Whether the asset is withheld from anonymous access.
+
+  A private asset resolves to null on the open URL queries and is only served
+  by the proxy against a valid access signature. This is what the S3 gateway
+  reports as the object ACL, and what `Storage::setVisibility()` writes.
+  """
+  private: Boolean
   versions: [FairuAssetVideoVersions!]
   size: Int
+
+  """
+  SHA1 of the file's content, used for deduplication.
+
+  Owner-only: a content hash identifies the bytes, so handing it to a caller
+  outside the workspace would let them confirm which files it holds.
+  """
+  fingerprint: String
+
+  """
+  The blueprints that apply to this asset — inherited from its folders and
+  pinned to it — in the order a metadata panel should read them.
+  """
+  blueprints: [FairuAssetBlueprint!]
+
+  """
+  Every field that applies to this asset, with the values it holds.
+
+  Values recorded under a blueprint that has since been detached are left out
+  rather than deleted; ask with `includeUnassigned` to see them.
+
+  On the open queries this answers for everyone, but a caller outside the
+  owning workspace sees only the fields of blueprints marked `public` —
+  and never the unassigned leftovers.
+  """
+  metadata(includeUnassigned: Boolean = false): [FairuAssetMetadata!]
+
+  "Whether every required field that applies to this asset has a value."
+  metadata_complete: Boolean
+
+  """
+  The visible watermark (logo overlay) set on this asset itself: `true` on,
+  `false` off, `null` inherits from its folders or the workspace default.
+  """
+  watermark: Boolean
+
+  """
+  Whether the visible watermark applies to this asset after inheritance:
+  the asset's own value, else the nearest folder's, else the workspace default.
+  Null only for callers outside the owning workspace.
+  """
+  watermarkEffective: Boolean
 }
 
 type FairuFolder @key(fields: "id") {
@@ -131,6 +299,9 @@ type FairuFolder @key(fields: "id") {
   created_at: DateTime
   updated_at: DateTime
   auto_assign_copyright: Boolean
+
+  "Visible watermark for this folder and everything below it: `true` on, `false` off, `null` inherits."
+  watermark: Boolean
   copyrights: [FairuCopyright]
   content(page: Int, perPage: Int, folder: ID, search: String, globalSearch: Boolean, orderBy: String, orderDirection: FairuSortingDirection, onlyFolder: Boolean): FairuFolderList
 
@@ -155,13 +326,224 @@ type FairuFilePdfSignatureRequest @key(fields: "id") {
 type FairuCopyright @key(fields: "id") {
   id: ID!
   name: String
+  type: String
   email: String
   phone: String
   website: String
   active: Boolean
   blocked: Boolean
+  reviewed: Boolean
   created_at: DateTime
   updated_at: DateTime
+}
+
+"""
+A named collection of fieldsets — the unit that is assigned to a folder, where
+it inherits down the tree, or pinned to a single asset.
+
+A blueprint holds fieldsets and only fieldsets; a fieldset holds fields and only
+fields. The hierarchy is exactly two levels deep and cannot be nested further.
+"""
+type FairuBlueprint @key(fields: "id") {
+  id: ID!
+
+  "The stable name to address this by. Display names change; handles do not."
+  handle: String!
+  name: String!
+  description: String
+
+  """
+  Whether this blueprint's fields and values are readable on the open asset
+  queries without owner authentication. Private (the default) keeps them
+  visible to the owning workspace only.
+  """
+  public: Boolean
+
+  "Which assets this blueprint governs. MANUAL unless somebody widened it."
+  applies_to: FairuBlueprintApplies
+  fieldsets: [FairuFieldset!]
+  created_at: DateTime
+  updated_at: DateTime
+}
+
+"A reusable group of fields. Cannot contain a blueprint or another fieldset."
+type FairuFieldset @key(fields: "id") {
+  id: ID!
+  handle: String!
+  name: String!
+  description: String
+  fields: [FairuField!]
+  created_at: DateTime
+  updated_at: DateTime
+}
+
+"""
+One custom metadata field. Handles are unique per workspace, so `market` names
+the same field wherever it is reached from.
+"""
+type FairuField {
+  id: ID!
+  handle: String!
+  name: String!
+
+  """
+  Read through `field_type` rather than the model's `type`, which is a native
+  PHP enum. graphql-php serialises one of those by its PHP case name
+  (`MultiSelect`), and this schema declares `MULTI_SELECT` — the accessor hands
+  over the backing string so the two cannot drift apart.
+  """
+  type: FairuFieldType!
+
+  """
+  Whether the asset counts as complete without it. A required field never
+  refuses a write — it marks the asset, and `metadata_complete` is filterable.
+  """
+  required: Boolean!
+
+  """
+  Laravel-style validation rules for the value, e.g. "min:3|max:120" or
+  "email". Unlike `required`, a violated rule refuses the write.
+  """
+  rules: String
+
+  "Shown inside the empty input on the asset panel."
+  placeholder: String
+
+  """
+  Visibility conditions, all of which must hold for the field to be asked:
+  a list of {handle, operator, value} where operator is one of equals,
+  not_equals, filled, empty. A required field behind an unmet condition
+  does not count against completeness.
+  """
+  conditions: JSON
+  instructions: String
+  default_value: String
+  position: Int
+
+  "The options a select field chooses from. Null for every other type."
+  catalog: FairuCatalog
+}
+
+"How a catalog's options are kept up to date."
+enum FairuCatalogSourceType {
+  MANUAL
+  URL
+}
+
+"The order a catalog offers its options in."
+enum FairuCatalogSortMode {
+  MANUAL
+  VALUE
+  LABEL
+}
+
+"A list of options that select fields choose from."
+type FairuCatalog @key(fields: "id") {
+  id: ID!
+  handle: String!
+  name: String!
+
+  "See the note on FairuField.type."
+  scope: FairuCatalogScope!
+
+  """
+  Where the options come from. MANUAL is maintained in the workspace; URL is
+  fetched from `source_url` whenever a sync runs.
+  """
+  source_type: FairuCatalogSourceType
+
+  "The address a URL-backed catalog reads. Any credentials it sends are never returned."
+  source_url: String
+  sort_mode: FairuCatalogSortMode
+
+  "When the last sync ran, whether it worked, and what it said if it did not."
+  last_synced_at: DateTime
+  last_sync_status: String
+  last_sync_message: String
+  last_sync_count: Int
+  entries: [FairuCatalogEntry!]
+  created_at: DateTime
+  updated_at: DateTime
+}
+
+type FairuCatalogEntry {
+  id: ID!
+
+  "What is stored and filtered on."
+  value: String!
+
+  "What a person reads. Falls back to the value."
+  label: String
+  position: Int
+
+  """
+  Retired: cannot be chosen for a new value, and still resolves for every
+  asset that already carries it.
+  """
+  archived: Boolean!
+}
+
+"A blueprint that applies to an asset, and how it got there."
+type FairuAssetBlueprint {
+  blueprint: FairuBlueprint!
+  source: FairuBlueprintSource!
+
+  "The folder carrying the assignment. Null when the blueprint is pinned to the asset."
+  folder_id: ID
+}
+
+"One field that applies to an asset, together with what the asset holds for it."
+type FairuAssetMetadata {
+  field: FairuField!
+  source: FairuBlueprintSource!
+  folder_id: ID
+
+  "The value, for every field that holds one. Null for a multi-select."
+  value: String
+
+  "Every value, in order. A single-value field answers with at most one entry."
+  values: [String!]!
+}
+
+type FairuBlueprintList {
+  data: [FairuBlueprint!]
+  paginatorInfo: DefaultPaginator
+}
+
+type FairuFieldsetList {
+  data: [FairuFieldset!]
+  paginatorInfo: DefaultPaginator
+}
+
+type FairuCatalogList {
+  data: [FairuCatalog!]
+  paginatorInfo: DefaultPaginator
+}
+
+type FairuTag @key(fields: "id") {
+  id: ID!
+  name: String
+  description: String
+  color: String
+  created_at: DateTime
+  updated_at: DateTime
+}
+
+"""
+One state a workspace can put an asset in — approved, on hold, needs retouching.
+
+Unlike a tag, an asset wears exactly one, and the set is curated by the
+workspace rather than typed per file. `handle` is the stable machine name to
+filter on: renaming a label for the people reading it never changes it.
+"""
+type FairuLabel {
+  id: ID!
+  handle: String!
+  name: String!
+
+  "Six-digit hex, as picked in the workspace settings."
+  color: String!
+  position: Int!
 }
 
 type FairuLicense @key(fields: "id") {
@@ -230,6 +612,8 @@ type FairuDisk @key(fields: "id") {
   healthy: Boolean
   syncing: Boolean
   active: Boolean
+
+  "Password and secret key are write-only and come back null."
   credentials: FairuDiskCredentials
   created_at: DateTime
   updated_at: DateTime
@@ -254,13 +638,66 @@ type FairuDiskS3Credentials {
 
 union FairuDiskCredentials = FairuDiskFTPCredentials | FairuDiskS3Credentials
 
+"A backup target: where this workspace's originals are copied to."
+type FairuBackup @key(fields: "id") {
+  id: ID!
+  name: String
+  type: FairuDiskType
+
+  "Directory on the target that everything is written below."
+  path: String
+
+  "Optional regular expression. Only files whose name matches it are backed up."
+  pattern: String
+  healthy: Boolean
+  syncing: Boolean
+  active: Boolean
+
+  """
+  Bytes copied to this target so far, counted as workspace egress.
+
+  Float rather than Int on purpose. GraphQL's Int is 32-bit, and graphql-php
+  raises a serialization error above 2147483647 rather than truncating — so a
+  target that has moved more than 2 GB, which is the ordinary case, would fail
+  the whole query. Float is a double and exact for integers up to 2^53.
+  """
+  bytes_transferred: Float
+  last_run_at: DateTime
+  last_completed_at: DateTime
+
+  "Reuses the disk credential shapes: a backup target is the same remote, with the traffic going the other way. Password and secret key are write-only and come back null."
+  credentials: FairuDiskCredentials
+  progress: FairuBackupProgress
+  created_at: DateTime
+  updated_at: DateTime
+
+  "The root of the mirrored subtree. Null means the whole workspace."
+  folder: FairuFolder
+}
+
+"How far a backup has got through the files it planned."
+type FairuBackupProgress {
+  total: Int
+  synced: Int
+  pending: Int
+  failed: Int
+
+  "Whole percent of planned files already copied."
+  percent: Int
+
+  "See FairuBackup.bytes_transferred for why this is a Float."
+  bytes: Float
+}
+
 type FairuGallery @key(fields: "id") {
   id: ID!
   name: String
   description(raw: Boolean): String
   date: String
   location: String
-  items: [FairuAsset!]
+
+  "Gallery items (loaded on-demand, default 50, max 100). Use itemsPaginated for more."
+  items(first: Int = 50): [FairuAsset!]
   cover_image: FairuAsset
   sorting_direction: String
   sorting_field: String
@@ -275,6 +712,12 @@ type FairuTenant @key(fields: "id") {
   id: ID!
   name: String
   avatar: FairuAsset
+
+  "Fallback image shown when a file is not found"
+  fallback_image: FairuAsset
+
+  "Fallback image shown when a file is blocked (e.g. missing license)"
+  fallback_image_blocked: FairuAsset
   use_ai: Boolean
   use_ai_onupload: Boolean
   ai_language: String
@@ -308,12 +751,18 @@ type FairuTenant @key(fields: "id") {
 
   "Status of the custom domain creatoin process"
   custom_domain_status: FairuCustomDomainStatus
-  webhook_url: String
-  webhook_type: FairuWebhookType
-  webhook_authorization: String
   created_at: DateTime
   updated_at: DateTime
   trial_ends_at: DateTime
+
+  "Parent tenant ID (null if standalone)"
+  parent_id: ID
+
+  "Whether this tenant is a sub-tenant"
+  is_sub_tenant: Boolean
+
+  "Sub-tenants of this tenant"
+  sub_tenants: [FairuTenant!]
 }
 
 type FairuDmca @key(fields: "id") {
@@ -327,8 +776,66 @@ type FairuDmca @key(fields: "id") {
 }
 
 type FairuHealthStatus {
+  "The release this instance is running — APP_VERSION, from the release-please tag."
   version: String
+
+  """
+  The commit the running image was built from.
+
+  Null when the build did not record one, never a substitute: the underlying
+  setting falls back to a timestamp for cache-busting, and a timestamp shaped
+  like an answer is worse here than no answer.
+  """
+  commit: String
   healthy: Boolean
+}
+
+type FairuFileCommentAuthor {
+  id: ID!
+  name: String
+  email: String
+  initials: String
+  color: String
+}
+
+type FairuFileComment @key(fields: "id") {
+  id: ID!
+
+  "ID of the file this comment belongs to"
+  file_id: ID!
+
+  "The comment text"
+  body: String!
+
+  "Relative pin position { x, y } in 0-1 range (null = unpinned)"
+  position: JSON
+
+  "PDF page number (null for non-PDF assets)"
+  page: Int
+
+  "Timestamp in seconds (for video/audio)"
+  timestamp: Float
+
+  "Array of mentioned user IDs"
+  mentions: JSON
+  resolved_at: DateTime
+
+  "ID of the user who resolved this comment"
+  resolved_by: ID
+  created_at: DateTime
+  updated_at: DateTime
+  author: FairuFileCommentAuthor
+}
+
+"A cursor page without an expensive total count."
+type FairuAssetCursorList {
+  data: [FairuAsset!]!
+  pageInfo: FairuAssetCursorInfo!
+}
+
+type FairuAssetCursorInfo {
+  endCursor: String
+  hasNextPage: Boolean!
 }
 
 type FairuAssetList {
@@ -343,6 +850,11 @@ type FairuDmcaList {
 
 type FairuDiskList {
   data: [FairuDisk!]
+  paginatorInfo: DefaultPaginator
+}
+
+type FairuBackupList {
+  data: [FairuBackup!]
   paginatorInfo: DefaultPaginator
 }
 
@@ -366,6 +878,11 @@ type FairuCopyrightList {
   paginatorInfo: DefaultPaginator
 }
 
+type FairuTagList {
+  data: [FairuTag!]
+  paginatorInfo: DefaultPaginator
+}
+
 type FairuLicenseList {
   data: [FairuLicense!]
   paginatorInfo: DefaultPaginator
@@ -383,6 +900,24 @@ type FairuUserList {
 
 type FairuRoleList {
   data: [FairuRole!]
+  paginatorInfo: DefaultPaginator
+}
+
+type FairuWebhook @key(fields: "id") {
+  id: ID!
+  tenant_id: ID!
+  name: String!
+  url: String!
+  auth_type: FairuWebhookAuthType!
+  has_auth: Boolean!
+  subscriptions: JSON!
+  active: Boolean!
+  created_at: DateTime
+  updated_at: DateTime
+}
+
+type FairuWebhookList {
+  data: [FairuWebhook!]
   paginatorInfo: DefaultPaginator
 }
 
@@ -405,6 +940,21 @@ input FairuFolderFilter {
   onlyImage: Boolean
   onlyVideo: Boolean
   mimeFilter: String
+
+  "Only files marked AI-generated (true) or not AI-generated (false). Omit for no constraint."
+  aiGenerated: Boolean
+
+  "Only assets in this state — the id of a label from fairuLabels. Folders are excluded while it is set."
+  label: ID
+
+  """
+  Only what the signed-in person starred.
+
+  A favourite belongs to a person, so this needs a session: sent with a
+  workspace API key or a Raku credential the query is refused rather than
+  answered without the constraint.
+  """
+  favorite: Boolean
 }
 
 input FairuFileDTO {
@@ -424,6 +974,17 @@ input FairuFileDTO {
   active: Boolean
   blocked: Boolean
 
+  "Mark the asset as AI-generated. The proxy then embeds a machine-readable IPTC marker in every rendition (EU AI Act labeling)."
+  ai_generated: Boolean
+
+  """
+  The state to put the asset in — a label id or its handle, `null` to clear it.
+
+  Changing it writes an audit entry and fires the `label_changed` webhook.
+  Omit the field to leave the state alone; sending `null` is a change.
+  """
+  label: ID
+
   "Define an focal point in terms of y-x-zoom eg. 0-10-1"
   focal_point: String
 
@@ -432,6 +993,24 @@ input FairuFileDTO {
 
   "Use the ids from license to define a license fo this file"
   licenseIds: [ID]
+
+  "Use tag ids to assign tags to the file"
+  tagIds: [ID]
+
+  """
+  Blueprints pinned to this file, on top of whatever its folders contribute.
+  Replaces the current list; it never removes an inherited blueprint.
+  """
+  blueprintIds: [ID!]
+
+  "Custom metadata values. Partial — a field nobody names keeps what it had."
+  metadata: [FairuFileMetadataInput!]
+
+  """
+  Visible watermark for this asset: `true` on, `false` off, `null` inherits.
+  Omit the field to leave it alone. Requires the visible watermark add-on.
+  """
+  watermark: Boolean
 }
 
 input FairuFolderDTO {
@@ -441,16 +1020,221 @@ input FairuFolderDTO {
   autoAssignCopyright: Boolean
   inhertiCopyrightAssignment: Boolean
   copyrightIds: [ID]
+
+  """
+  Blueprints assigned to this folder. They apply to every asset below it.
+  Replaces the current list.
+  """
+  blueprintIds: [ID!]
+
+  """
+  Whether this folder also picks up the blueprints of its ancestors. Default
+  true; false keeps this folder's own assignments and stops the walk here.
+  """
+  inheritBlueprints: Boolean
+
+  """
+  Visible watermark for this folder and its subtree: `true` on, `false` off,
+  `null` inherits. Omit the field to leave it alone. Requires the visible
+  watermark add-on.
+  """
+  watermark: Boolean
 }
 
 input FairuCopyrightDTO {
   id: ID
   name: String
+  type: String
   email: String
   phone: String
   website: String
   active: Boolean
   blocked: Boolean
+  reviewed: Boolean
+}
+
+input FairuTagDTO {
+  id: ID
+  name: String
+  description: String
+  color: String
+}
+
+input FairuLabelDTO {
+  id: ID
+  name: String
+
+  "Six-digit hex, e.g. #00a99d."
+  color: String
+
+  "Where it sits in the set."
+  position: Int
+}
+
+input FairuBlueprintDTO {
+  id: ID
+  name: String
+
+  "Derived from the name when omitted. Lowercase, starting with a letter: a-z, 0-9 and _."
+  handle: String
+  description: String
+
+  "Expose this blueprint's fields and values on the open asset queries. Off by default."
+  public: Boolean
+
+  """
+  Widen the blueprint to every asset in the workspace, or narrow it back to
+  where it is attached. Changing this recomputes the completeness flag across
+  the whole library, so it is queued rather than done in the request.
+  """
+  appliesTo: FairuBlueprintApplies
+
+  "The fieldsets this blueprint holds, in this order. Replaces the current list."
+  fieldsetIds: [ID!]
+}
+
+input FairuFieldsetDTO {
+  id: ID
+  name: String
+  handle: String
+  description: String
+}
+
+input FairuFieldDTO {
+  id: ID
+
+  "Required when creating. The fieldset the field belongs to; a field cannot be moved later."
+  fieldsetId: ID
+  name: String
+  handle: String
+  type: FairuFieldType
+
+  "Marks the asset as incomplete when empty. Never refuses the write."
+  required: Boolean
+
+  """
+  Laravel-style validation rules for the value, e.g. "min:3|max:120" or
+  "email". A violated rule refuses the write. Allowed rules are limited to
+  ones that judge the submitted string itself.
+  """
+  rules: String
+
+  "Shown inside the empty input on the asset panel."
+  placeholder: String
+
+  """
+  Visibility conditions as a list of {handle, operator, value}, operator one
+  of equals, not_equals, filled, empty. All must hold for the field to be
+  asked.
+  """
+  conditions: JSON
+  instructions: String
+  default_value: String
+  position: Int
+
+  "Point a select field at an existing shared catalog."
+  catalogId: ID
+
+  """
+  Or give it options inline, which creates a catalog private to this field.
+  Replaces the current list; an option still in use is archived, not removed.
+  """
+  options: [FairuCatalogEntryInput!]
+}
+
+input FairuCatalogEntryInput {
+  value: String!
+  label: String
+  position: Int
+  archived: Boolean
+}
+
+input FairuCatalogDTO {
+  id: ID
+  name: String
+  handle: String
+  entries: [FairuCatalogEntryInput!]
+
+  "Set to URL together with source_url to make this catalog a mirror of something else."
+  source_type: FairuCatalogSourceType
+  source_url: String
+
+  "Headers the fetch sends, usually an API key. Stored encrypted and never returned."
+  source_headers: [FairuCatalogHeaderInput!]
+  sort_mode: FairuCatalogSortMode
+}
+
+input FairuCatalogHeaderInput {
+  name: String!
+  value: String!
+}
+
+input FairuCatalogEntryDTO {
+  id: ID
+  catalogId: ID
+  value: String
+  label: String
+  position: Int
+  archived: Boolean
+}
+
+"""
+One field's worth of change.
+
+Address the field by handle. Send `value` for a single-value field and `values`
+for a multi-select — not both. Emptying a field is `clear: true`, an empty
+`values` list, or an empty string; all three mean the same thing.
+"""
+input FairuFileMetadataInput {
+  handle: String!
+  value: String
+  values: [String!]
+  clear: Boolean
+}
+
+"""
+One condition on a metadata field.
+
+Conditions on different fields are combined with AND; the values inside one
+condition with OR. Ticking "DE" and "AT" under Market means either, ticking
+"Vanilla" under Flavour as well means both.
+
+Values are written the same way for every field type: an option value for a
+select, the text for a short text, `true`/`false` for a checkbox, `YYYY-MM-DD`
+for a date.
+"""
+input FairuMetadataFilterInput {
+  handle: String!
+
+  "Match assets holding any of these."
+  values: [String!]
+
+  """
+  Match on presence instead: false finds the assets holding nothing at all for
+  this field, which is how you find what still needs filling in.
+  """
+  present: Boolean
+}
+
+"One field's options with how many assets each would still leave."
+type FairuMetadataFacet {
+  handle: String!
+  name: String!
+  type: FairuFieldType!
+  options: [FairuMetadataFacetOption!]!
+}
+
+type FairuMetadataFacetOption {
+  value: String!
+  label: String
+
+  """
+  Assets matching this option under every *other* condition currently set.
+  A field's own condition is excluded from its own counts, so the number
+  answers "what would I get if I ticked this" rather than "what did I get".
+  Options nothing matches are kept, at zero.
+  """
+  total: Int!
 }
 
 input FairuLicenseDTO {
@@ -491,6 +1275,20 @@ input FairuDiskDTO {
   pattern: String
   active: Boolean
   delete_at_origin: Boolean
+  credentials: FairuDiskCredentialsDTO
+}
+
+input FairuBackupDTO {
+  "Required when updating, ignored when creating."
+  id: ID
+  name: String
+
+  "The root of the subtree to mirror. Leave empty to back up the whole workspace."
+  folder_id: ID
+  type: FairuDiskType
+  path: String
+  pattern: String
+  active: Boolean
   credentials: FairuDiskCredentialsDTO
 }
 
@@ -540,6 +1338,16 @@ input FairuRoleDTO {
   permissions: [String!]
 }
 
+input FairuWebhookDTO {
+  id: ID
+  name: String
+  url: String
+  auth_type: FairuWebhookAuthType
+  auth_value: String
+  subscriptions: JSON
+  active: Boolean
+}
+
 input FairuFilePdfSignatureRequestDTO {
   id: ID
   emails: [String]
@@ -561,6 +1369,15 @@ input FairuDmcaDTO {
   reply_send: Boolean
 }
 
+"One run of a delivery-cache purge."
+type FairuCachePurgeResult {
+  "The ids a purge was queued for."
+  queued: [ID!]!
+
+  "The ids nothing was queued for — unknown here, or owned by somebody else."
+  missing: [ID!]!
+}
+
 """
 Result of creating a new tenant via the createFairuTenant mutation.
 
@@ -576,7 +1393,7 @@ type FairuTenantCreationResult {
 
   """
   Full-access API key for the new tenant.
-  
+
   IMPORTANT: This key is only shown once! Store it securely.
   The key has all permissions and can be used immediately to:
   - Upload and manage files
@@ -584,7 +1401,7 @@ type FairuTenantCreationResult {
   - Manage copyrights and licenses
   - Configure tenant settings
   - And more...
-  
+
   If lost, generate a new key via the tenant settings or API.
   """
   api_key: String!
@@ -718,6 +1535,918 @@ type FairuFlatEntry {
 
   "Last update timestamp"
   updatedAt: DateTime
+
+  "SHA1 of the file's content. Null for folders. Serves as the S3 ETag."
+  fingerprint: String
+}
+
+enum FairuVideoChannelEpisodeOrder {
+  PUBLISHED_AT_DESC
+  PUBLISHED_AT_ASC
+  MANUAL
+}
+
+"""
+A series of videos, organised into seasons.
+
+Additive: no existing type or field changes shape. `videoChannels` is gated by
+the `video_channels` feature — a workspace that has not switched it on gets an
+empty list rather than an error, so a client can ask unconditionally.
+
+One type serves two callers. The workspace that owns the channel reaches it
+through `fairuVideoChannel`; a stranger reaches a published one through
+`fairuPublicVideoChannel`. Rather than a second type — which a federated gateway
+would have to compose separately — the boundary is drawn per field with
+`@ownerOnly`, exactly as it is on FairuAsset. Public by design, because a visitor
+to the channel page already sees them: `name`, `slug`, `description`,
+`cover_image`, `seasons`, `episodes`, `embed`. Everything else answers null
+outside the workspace.
+"""
+type FairuVideoChannel @key(fields: "id") {
+  id: ID!
+  name: String
+
+  "URL-safe name, unique inside the workspace."
+  slug: String
+
+  """
+  What the channel is: `video`, `audio` or `radio`.
+
+  A podcast is heard rather than watched, and the difference is not cosmetic —
+  it decides which player renders. A client building its own surface has to be
+  able to make the same choice, which is why this is public.
+  """
+  kind: String
+
+  "The Apple Podcasts category and subcategory this show is submitted under."
+  itunes_category: String
+  itunes_subcategory: String
+
+  "Who made the show, the rights line, and 'episodic' or 'serial'."
+  author: String
+  copyright: String
+  itunes_type: String
+
+  "Whether the show declares explicit content."
+  explicit: Boolean
+
+  """
+  The ownership address, withheld outside the workspace.
+
+  It is a real mailbox belonging to a real person, published in the feed
+  because Apple requires it there — that is a decision the workspace made,
+  not a reason to hand it to every caller of this API.
+  """
+  owner_name: String
+  owner_email: String
+
+  """
+  The aspect ratio this channel enforces at intake — '4:3', '16:9' or '9:16',
+  or null when anything goes. A video that does not fit is refused when an
+  episode is created; episodes that predate the setting stay and are hinted at.
+  """
+  enforced_format: String
+  description: String
+
+  "The still shown before anything plays. Falls back to the first episode's poster."
+  cover_image: FairuAsset
+
+  "Whether the channel is published. A publishing setting, not a visitor's business."
+  active: Boolean
+  seasons: [FairuVideoChannelSeason!]
+
+  """
+  Every episode of every season. Omit orderBy to use the channel's saved
+  order grouped by season. An explicit publication-date order sorts across
+  seasons; undated episodes come last in either direction.
+  """
+  episodes(orderBy: FairuVideoChannelEpisodeOrder): [FairuVideoChannelEpisode!]
+
+  "The channel's saved episode order."
+  episode_order: FairuVideoChannelEpisodeOrder
+
+  "Treat this channel's published episodes as a playlist. Off by default."
+  playlist_enabled: Boolean!
+
+  "Shuffle by default when a playlist request omits its shuffle argument."
+  playlist_shuffle: Boolean!
+
+  "Clients should automatically join and follow the shared playback clock. Off by default."
+  auto_sync: Boolean!
+
+  "Automatically import ready public files from the channel and season folders. Off by default."
+  auto_import_files: Boolean!
+
+  "Private station programming settings (jingle interval and sources)."
+  radio_settings: JSON
+
+  "Private creative selection and placement configuration."
+  ad_clips: JSON
+
+  """
+  This channel's published, playable episodes as one list. Empty unless
+  playlist_enabled is on. Omit shuffle to follow playlist_shuffle; use false
+  for the saved episode order. The same seed produces the same shuffle for
+  every caller. Without a seed, the channel ID is used.
+  """
+  playlist(shuffle: Boolean, seed: String): [FairuVideoChannelEpisode!]!
+
+  """
+  The shared clock started by startFairuVideoChannelPlaylist. Null when stopped,
+  disabled, unpublished, or a snapshotted episode is no longer playable.
+  Disabling or unpublishing the channel clears its clock; re-enable and start
+  explicitly to broadcast again.
+  Clients use server_time_ms to estimate clock skew, then advance from
+  started_at_ms over items' frozen durations, looping when loop is true.
+  New episodes join on the next start, so a running timeline never shifts.
+  auto_sync instructs clients to join the current position and correct drift;
+  it does not bypass browser autoplay consent or change local volume.
+  """
+  playback: FairuVideoChannelPlayback
+
+  """
+  Total plays across every episode of the channel.
+
+  Null outside the workspace rather than 0 — `@ownerOnly` comes first in the
+  directive list so it wraps the sum and the sum never runs, because 0 would
+  read as "nobody watched it" instead of "you may not ask".
+  """
+  plays: Int
+
+  """
+  Plays per day across the whole channel, newest first.
+
+  `days` counts back from today inclusive, so `days: 7` is a week. Capped at
+  365, defaults to 30.
+  """
+  play_statistics(days: Int): [FairuVideoPlayStatistic!]
+
+  """
+  Private radio listening starts, playback seconds, estimated ad starts and current
+  listeners. Anonymous playback sessions, not unique people. Days: 7, 30 or
+  90 (default 30), daily series in UTC. Null without workspace view permission.
+  """
+  radio_statistics(days: Int): FairuRadioStatistics
+
+  """
+  How the player behaves on this channel.
+
+  Every field answers, whether or not the channel was ever configured — the
+  settings are normalised on the way out, so "never configured" arrives as the
+  defaults rather than as null. Public for the same reason `embed` is: a CMS
+  building its own player around the same video has to be able to build the
+  one the channel's own page shows.
+  """
+  player_settings: FairuVideoPlayerSettings
+
+  """
+  A ready-made embed of the channel's public page.
+
+  Null until the channel is published, for the same reason the channel screen
+  hides its public link before then: the page answers 404, so handing out its
+  address would be a promise the app cannot keep.
+  """
+  embed(width: Int, height: Int): FairuVideoEmbed
+  created_at: DateTime
+  updated_at: DateTime
+}
+
+"One channel's running playlist. Millisecond timestamps are Floats to avoid GraphQL's 32-bit Int limit."
+enum FairuRadioCommand {
+  PLAY
+  PAUSE
+  RESUME
+  NEXT
+  SEEK
+  STOP
+  ROTATE_LINK
+  RETRY
+}
+
+input FairuVideoChannelRadioInput {
+  name: String!
+  shuffle: Boolean
+  loop: Boolean = true
+  autoplay: Boolean = true
+
+  "Create a listening link without an expiry. Playback can still be stopped and links can still be replaced."
+  permanent: Boolean = false
+  expires_in_hours: Int = 8
+
+  """
+  Overlap neighbouring tracks by about this many seconds; 0 switches it off. Not together with
+  `shuffle`; the channel's own shuffle setting is ignored for such a radio. Tracks shorter
+  than twice the overlap plus ten seconds, jingles, ads and the restart of the loop do not overlap.
+  """
+  crossfade_seconds: Int = 0
+}
+
+type FairuRadioStation {
+  id: ID!
+  name: String!
+  description: String
+  url: String!
+  website: String
+  logo: String
+  cover: String
+  accent: String
+  publicDesign: FairuChannelPublicDesign
+  player_settings: FairuVideoPlayerSettings
+
+  "The current public programme, or null when off air."
+  radio: FairuVideoChannelRadio
+}
+
+type FairuChannelPublicDesign {
+  background: String
+  surface: String
+  accent: String
+  border: String
+  border_width: Int
+  radius: Int
+}
+
+type FairuVideoChannelRadio {
+  id: ID!
+  channel_id: ID!
+  name: String!
+
+  "preparing, failed, playing, paused, stopped, ended or unavailable"
+  status: String!
+  revision: Int!
+
+  "Changes when the programme items are replaced. Refetch the full state on change."
+  program_revision: Int!
+
+  "preparing, ready, scheduled or failed; null without a pending change."
+  program_update: String
+  loop: Boolean!
+  shuffle: Boolean!
+  crossfade_seconds: Int!
+
+  "Encoded tracks and overlaps while something is being prepared, otherwise null."
+  preparation_done: Int
+
+  "All tracks and overlaps of that preparation. Fixed from the start."
+  preparation_total: Int
+
+  "Unix milliseconds as a string to avoid GraphQL Int overflow."
+  server_time_ms: String!
+  stream_origin_ms: String
+  position_seconds: Float!
+  elapsed_seconds: Float!
+  duration_seconds: Float!
+  current_index: Int
+  current_title: String
+
+  "Active browser playback sessions, renewed every 15 seconds and expired after 45 seconds."
+  listener_count: Int!
+
+  "Anonymous POST heartbeat endpoint: listener_id (UUID), sequence (increasing integer), listening (boolean)."
+  listener_url: String!
+  share_url: String!
+  state_url: String!
+
+  "Public read-only broadcast channel, scoped to this listener token."
+  broadcast_channel: String!
+
+  "Broadcast event name. Events omit items; refetch the full state when program_revision changes."
+  broadcast_event: String!
+
+  "Live HLS rendition. Reattach on revision changes and synchronize against server_time_ms."
+  stream_url: String
+
+  "Null for a permanent radio. Otherwise the ISO 8601 expiry of its listening link."
+  expires_at: String
+  items: [FairuRadioTrack!]!
+}
+
+type FairuRadioTrack {
+  "Null for inserted jingles and advertisements, which reference a file rather than an episode."
+  episode_id: ID
+  kind: String!
+  artwork_url: String
+  title: String!
+  offset_seconds: Float!
+  duration_seconds: Float!
+}
+
+type FairuVideoChannelPlayback {
+  started_at_ms: Float!
+  server_time_ms: Float!
+  shuffle: Boolean!
+  seed: String!
+  loop: Boolean!
+  auto_sync: Boolean!
+  playing: Boolean!
+  duration_seconds: Float!
+  elapsed_seconds: Float!
+
+  "Seconds into the current episode; zero when the non-looping playlist has finished."
+  position_seconds: Float!
+
+  "Zero-based index in items. Null when the non-looping playlist has finished."
+  current_index: Int
+  current_episode: FairuVideoChannelEpisode
+  items: [FairuVideoChannelPlaylistItem!]!
+}
+
+type FairuVideoChannelPlaylistItem {
+  episode: FairuVideoChannelEpisode!
+  duration_seconds: Float!
+  offset_seconds: Float!
+}
+
+type FairuVideoChannelSeason {
+  id: ID!
+
+  "Optional: a season may be called Specials and have no number."
+  number: Int
+  name: String
+  description: String
+
+  "A publishing setting. Withheld outside the workspace — and a season that is off is not listed to a visitor at all."
+  active: Boolean
+  position: Int
+
+  "Override the saved episode order for this season. Undated episodes come last."
+  episodes(orderBy: FairuVideoChannelEpisodeOrder): [FairuVideoChannelEpisode!]
+}
+
+type FairuVideoChannelEpisode {
+  id: ID!
+
+  "The effective public playback plan. Only eligible public media is resolved."
+  advertising: FairuEpisodeAdvertising
+  number: Int
+  title: String
+  description: String
+
+  """
+  The notes under the episode, as markup.
+
+  Where `description` is the blurb a list shows, this is the links, the
+  timestamps and the credits — the feed publishes it as `content:encoded`.
+  Sanitised on the way in: an allowlist of ordinary text markup and links,
+  because it is rendered into pages Fairu does not control.
+
+  Answers the description for an episode that has no notes of its own, so a
+  caller rendering this never has to fall back for itself.
+  """
+  show_notes: String
+
+  "A publishing setting. Withheld outside the workspace — and an episode that is off is not listed to a visitor at all."
+  active: Boolean
+
+  """
+  The release window, and both ends may be open.
+
+  `publish_at` is the moment the episode starts answering on every public
+  surface — the channel page, its own address, the feed and its chapters file
+  — and `unpublish_at` the moment it stops. Null on either side means no bound
+  there. Nothing is flipped by a job: the window is read on every request, so
+  an episode is out the second it is due and never a queue's delay later.
+
+  Not to be confused with `published_at`, which is the date the episode
+  carries — what the feed puts in `pubDate` and what the list is sorted by. A
+  back catalogue has thirty different `published_at` values and no
+  `publish_at` at all.
+
+  Publishing settings, so withheld outside the workspace: to a visitor an
+  episode that is not out yet does not exist, which is a stronger answer than
+  telling them when it will.
+  """
+  publish_at: DateTime
+  unpublish_at: DateTime
+
+  "The date the episode carries. Sorted on, and published as `pubDate`."
+  published_at: DateTime
+
+  """
+  The picture for this episode: its own cover, or the show's when it has none.
+
+  Not the same as `asset`. That is the episode itself — the video or the
+  audio file — and for a podcast it has no picture in it at all, which is why
+  a client that drew rows from `asset` drew nothing. This resolves the
+  fallback once, here, instead of in every caller.
+
+  Null only when neither the episode nor the channel has a cover.
+  """
+  cover_image: FairuAsset
+
+  """
+  What this item is in the run of the show: `full`, `trailer` or `bonus`.
+
+  A client is expected to keep the last two out of the numbered sequence — a
+  trailer for next season sitting in the list as episode 11 is the mistake the
+  tag exists to prevent.
+  """
+  episode_type: String
+
+  """
+  Whether this one episode declares itself explicit.
+
+  Raises the show's own declaration, never lowers it: the feed emits the tag
+  on an item only when the episode says yes, because at item level it
+  overrides the channel and a `false` would clear an explicit show's
+  declaration on every episode of it.
+  """
+  explicit: Boolean
+  position: Int
+
+  """
+  How often the episode was played.
+
+  The running total on the episode itself, so a list of thirty rows does not
+  cost thirty aggregates. Null outside the workspace rather than 0.
+  """
+  plays: Int
+
+  """
+  Plays per day for this episode, newest first.
+
+  `days` counts back from today inclusive, so `days: 7` is a week. Capped at
+  365, defaults to 30.
+  """
+  play_statistics(days: Int): [FairuVideoPlayStatistic!]
+
+  """
+  A ready-made embed of the episode's video.
+
+  Points at `/embed/{file}`, the player page the app already hands out for a
+  single video. Null when the video is gone, because there is nothing to play.
+  """
+  embed(width: Int, height: Int): FairuVideoEmbed
+
+  "The video itself. Null if it was deleted or moved out of the workspace."
+  asset: FairuAsset
+
+  """
+  How the episode should be framed: landscape, portrait or square.
+
+  A channel can hold both a 16:9 documentary and a vertical clip, and a player
+  sized for one letterboxes the other into a stripe. Carried on the episode so
+  a surface can size its frame before the video loads.
+  """
+  orientation: FairuVideoOrientation
+
+  "Width divided by height, for a CSS aspect-ratio on the frame."
+  aspect_ratio: Float
+}
+
+enum FairuVideoOrientation {
+  landscape
+  portrait
+  square
+}
+
+"""
+One episode moving in or out of view, for a workspace's release calendar.
+
+A flat row rather than a nested episode, because a calendar draws a line per
+event and needs the channel's name beside the title — the show is what tells two
+rows on the same afternoon apart. It is not `FairuVideoChannelEpisode`: that type
+answers for one channel a caller already has, while this crosses all of them.
+"""
+type FairuVideoChannelScheduleEntry {
+  "The episode this row is about. Ask `fairuVideoChannel` for the rest of it."
+  id: ID!
+  title: String!
+
+  "Optional: a season may be called Specials and have no number."
+  season_number: Int
+  channel: FairuVideoChannelSummary!
+
+  "The two ends of the release window. At least one of them falls in the range."
+  publish_at: DateTime
+  unpublish_at: DateTime
+
+  "The date the episode carries, which is not when it goes live. See the episode type."
+  published_at: DateTime
+
+  "Whether the episode is switched on at all. A draft with a date is still a plan."
+  active: Boolean!
+  state: FairuVideoReleaseState!
+}
+
+"""
+Where an episode stands right now.
+
+Worked out by the same predicate the public surfaces read, never by the caller:
+an episode that says `live` here is one a visitor can open, and a calendar that
+derived that for itself would eventually disagree with the feed.
+
+`draft` is switched off, whatever its dates say — the switch beats the schedule,
+so an episode nobody has turned on is not merely waiting. `scheduled` is on and
+due, `live` is out now, `ended` has come back down.
+"""
+enum FairuVideoReleaseState {
+  draft
+  scheduled
+  live
+  ended
+}
+
+"Just enough of a channel to name it in a list that crosses several."
+type FairuVideoChannelSummary {
+  id: ID!
+  name: String!
+  slug: String
+
+  "`video` or `audio` — what the player does with it."
+  kind: String!
+}
+
+"Plays on one day."
+type FairuVideoPlayStatistic {
+  date: Date
+  plays: Int
+}
+
+"""
+How the player behaves on a channel.
+
+Every option maps to a prop `@fairu/player` actually reads, and the names are
+the server's own — `App\\Support\\VideoPlayerSettings` is the list, and the
+mapping onto player props lives in one place on the client. A field here that
+the player has no prop for would be a setting nobody could obey.
+
+Note `allow_seeking`: it is named for what it grants, while the player names it
+`seekingDisabled`. Every switch in this type reads "true means the viewer has
+it", which is worth one inversion in one place rather than one member of the set
+that reads backwards.
+"""
+type FairuVideoPlayerSettings {
+  "Start playing on its own. Most browsers only allow this while muted."
+  autoplay: Boolean
+  muted: Boolean
+
+  "When one episode ends, the next one starts."
+  autoplay_next: Boolean
+
+  "One of `none`, `one`, `all`."
+  repeat: String
+  fullscreen: Boolean
+  picture_in_picture: Boolean
+  cast: Boolean
+  quality_selector: Boolean
+  subtitles: Boolean
+  volume_control: Boolean
+  playback_speed: Boolean
+  skip_buttons: Boolean
+
+  "True means the viewer may scrub. False is for material that has to be watched through."
+  allow_seeking: Boolean
+  auto_hide_controls: Boolean
+
+  "The other episodes, drawn inside the player's own frame."
+  show_playlist: Boolean
+  show_chapters: Boolean
+
+  "Milliseconds, between 500 and 15000."
+  controls_hide_delay: Int
+
+  "Seconds, between 1 and 300."
+  skip_forward_seconds: Int
+  skip_backward_seconds: Int
+
+  "Pause while the viewer is looking at another tab."
+  pause_on_hidden: Boolean
+
+  "Only ever true alongside `pause_on_hidden` — the player cannot resume what it never paused."
+  resume_on_visible: Boolean
+
+  """
+  The player's accent as `#rrggbb`, or empty for the one its own stylesheet
+  carries.
+
+  Empty rather than the default spelled out, so a channel that never chose a
+  colour still follows the default if it ever moves.
+  """
+  accent_color: String
+}
+
+"""
+One embed, ready to paste.
+
+The same two surfaces the UI has and no third one invented for the API: a
+channel embeds its public page, an episode embeds the player page for its video.
+"""
+type FairuVideoEmbed {
+  "What goes in an iframe's `src`."
+  url: String
+
+  """
+  The snippet to paste: a placeholder and Fairu's loader script.
+
+  The loader mounts the frame and then keeps it at the height the frame
+  reports, which is the part a plain iframe cannot do — a height written into a
+  snippet is a guess made once, and it is still there when the channel turns
+  out to be audio, grows a playlist, or is read on a phone.
+  """
+  html: String
+
+  """
+  The same embed as a bare iframe, sized and titled.
+
+  For hosts where a script cannot run — an editor that strips `<script>`, a
+  newsletter, a sandbox. Same frame, same player settings; only the height
+  stops following the content.
+  """
+  iframe: String
+
+  "The size written into the iframe. Height is derived from the width unless it is given."
+  width: Int
+  height: Int
+
+  "Width over height, for a container that reserves the space before the frame loads."
+  aspect_ratio: Float
+}
+
+type FairuVideoChannelList {
+  data: [FairuVideoChannel!]
+  paginatorInfo: DefaultPaginator
+}
+
+"""
+One run of a podcast import.
+
+The counters are separate because they answer separate questions: how big the
+feed was, how much of it was taken on, what was declined, and what broke.
+`episodes_skipped` is the ordinary, non-alarming one — a trailer item carrying
+no audio has nothing to import.
+
+`status` reaching `success` means the feed was read and its episodes were queued,
+not that every download has finished. The audio arrives afterwards, and an
+episode that fails on the way in is counted on `episodes_failed`.
+"""
+type FairuPodcastImport {
+  id: ID!
+
+  "pending, importing, success or failed."
+  status: String!
+
+  "The address the import was started with."
+  source_url: String
+
+  "What that resolved to and what was actually fetched."
+  feed_url: String
+
+  "The channel the feed maps to. Null until the feed has been read."
+  channel_id: ID
+
+  "Why it failed, in a sentence. Null while it is going well."
+  message: String
+  episodes_total: Int
+  episodes_queued: Int
+
+  "Feed items with no audio attached. Nothing to import, so nothing was."
+  episodes_skipped: Int
+  episodes_failed: Int
+  created_at: DateTime
+  updated_at: DateTime
+}
+
+enum FairuChannelKind {
+  VIDEO
+  AUDIO
+  RADIO
+}
+
+enum FairuAdClipPosition {
+  PRE_ROLL
+  MID_ROLL
+  POST_ROLL
+  INTERVAL
+}
+
+input FairuChannelAdClipInput {
+  id: ID!
+  file_id: ID!
+  title: String
+  position: FairuAdClipPosition!
+  time: Float!
+  duration: Float!
+  skip_after: Float
+  click_url: String
+}
+
+input FairuChannelAdClipsInput {
+  enabled: Boolean!
+  radio_interval: Int
+  placements: [FairuChannelAdClipInput!]!
+}
+
+type FairuEpisodeAdvertising {
+  vmap: String
+  preRoll: String
+  midRolls: [FairuEpisodeAdTag!]!
+  clips: [FairuResolvedAdClip!]
+}
+
+type FairuEpisodeAdTag {
+  at: Float!
+  tagUrl: String!
+}
+
+type FairuResolvedAdClip {
+  id: ID!
+  title: String!
+  src: String!
+  position: String!
+  time: Float!
+  duration: Float!
+  skip_after: Float
+  click_url: String
+}
+
+input FairuVideoChannelEpisodeUpdateInput {
+  title: String!
+  description: String
+  active: Boolean
+  position: Int
+  published_at: DateTime
+  publish_at: DateTime
+  unpublish_at: DateTime
+  ads_enabled: Boolean
+
+  "Null restores channel inheritance."
+  ad_clips: FairuChannelAdClipsInput
+  markers: [FairuVideoMarkerInput!]
+}
+
+input FairuVideoChannelInput {
+  """
+  What the channel plays. Defaults to VIDEO, which refuses audio files; set AUDIO
+  or RADIO for a channel of MP3s.
+  """
+  kind: FairuChannelKind
+  folder_id: ID
+  folder_recursive: Boolean
+  logo_file_id: ID
+  website_url: String
+  public_design: JSON
+  ad_clips: FairuChannelAdClipsInput
+  episode_order: FairuVideoChannelEpisodeOrder
+  playlist_enabled: Boolean
+  playlist_shuffle: Boolean
+  auto_sync: Boolean
+  auto_import_files: Boolean
+  radio_settings: JSON
+  name: String
+  slug: String
+  description: String
+  cover_file_id: ID
+  active: Boolean
+  exclude_from_list: Boolean
+
+  "'4:3', '16:9' or '9:16' to enforce that ratio at intake; null enforces nothing."
+  enforced_format: String
+
+  """
+  The Apple Podcasts category, e.g. "Technology". Required by their
+  submission form and by nothing else — a show without one can be subscribed
+  to by hand and listed nowhere.
+  """
+  itunes_category: String
+
+  "A subcategory of the above, e.g. \"Software How-To\". Rendered nested inside it."
+  itunes_subcategory: String
+
+  "The address Apple sends the ownership mail to. Without it the show cannot be claimed."
+  owner_name: String
+  owner_email: String
+
+  "Who made the show, and the rights line under it."
+  author: String
+  copyright: String
+
+  """
+  'episodic' or 'serial' — whether the newest episode belongs at the top or
+  the first one does. Anything else is read as 'episodic'.
+  """
+  itunes_type: String
+
+  "The show's own declaration. Each episode may raise it, never lower it."
+  explicit: Boolean
+}
+
+input FairuVideoChannelSeasonInput {
+  name: String!
+  number: Int
+  description: String
+  active: Boolean
+  position: Int
+}
+
+input FairuVideoChannelEpisodeInput {
+  title: String!
+
+  """
+  The episode's media: an active file in the same workspace. A VIDEO channel takes
+  a video file, an AUDIO or RADIO channel takes an audio file or an MP4.
+  """
+  file_id: ID!
+  number: Int
+  description: String
+
+  """
+  The notes under the episode, as markup, published as `content:encoded`.
+
+  Sanitised on the way in rather than trusted: paragraphs, lists, emphasis and
+  links survive, everything else is unwrapped and scripts are dropped whole.
+  Leave it out and the feed falls back to `description`.
+  """
+  show_notes: String
+  active: Boolean
+
+  "The date the episode carries — `pubDate` in the feed, and what the list is sorted by. Defaults to now."
+  published_at: DateTime
+
+  """
+  When the episode becomes visible, and when it stops being.
+
+  Both optional and independent of `active`, which still has the last word: an
+  episode that is switched off stays off whatever the dates say. Leave both out
+  and it is public as soon as it is active, which is how every episode behaved
+  before this existed.
+
+  Read on every request rather than applied by a job, so a release is accurate
+  to the second — and `unpublish_at` has to come after `publish_at`.
+  """
+  publish_at: DateTime
+  unpublish_at: DateTime
+
+  "`full`, `trailer` or `bonus`. Anything else is refused rather than corrected."
+  episode_type: String
+
+  "Whether this episode declares itself explicit. Raises the show's declaration, never lowers it."
+  explicit: Boolean
+
+  """
+  The whole timeline, replaced wholesale.
+
+  The complete list every time — a marker left out of the list is a marker
+  deleted, because there is no way to tell the two apart. Up to 100 of them,
+  and each has to sit inside the episode's own running time.
+  """
+  markers: [FairuVideoMarkerInput!]
+  position: Int
+}
+
+"""
+One mark on an episode's timeline.
+
+Four kinds share one list because they are one thing to the person setting them:
+a time on a line, marked while watching. What the kind decides is who sees it —
+`chapter` is the only one that reaches the public chapters file, and `ad` is
+deliberately not in it: publishing an ad break as a chapter would hand a podcast
+client the timings of the adverts and invite it to jump straight past them.
+"""
+input FairuVideoMarkerInput {
+  """
+  Kept when it is given, minted when it is not.
+
+  The player tells markers apart by it between renders, so an id that changed
+  on every save would make the active chapter jump while somebody is watching.
+  """
+  id: ID
+
+  "`chapter`, `ad`, `infocard` or `overlay`. Defaults to `chapter`."
+  kind: String
+
+  "Seconds from the start of the episode. Has to be inside it."
+  time: Float!
+
+  "What the mark is called. Optional — a chapter with no name is a jump point."
+  title: String
+
+  "A plain `#rrggbb` for the timeline, or nothing."
+  color: String
+
+  "An ad marker's own VAST tag. Empty means the episode's, then the channel's."
+  tag_url: String
+}
+
+"Radio audience totals for the selected window; listeners is live."
+type FairuRadioStatisticTotals {
+  starts: Float!
+  seconds: Float!
+  ads: Float!
+  listeners: Int!
+}
+
+type FairuRadioStatisticDay {
+  date: String!
+  starts: Float!
+  seconds: Float!
+  ads: Float!
+}
+
+type FairuRadioStatistics {
+  days: Int!
+  totals: FairuRadioStatisticTotals!
+  series: [FairuRadioStatisticDay!]!
 }
 
 "Directions for ordering a list of records."
@@ -790,17 +2519,46 @@ type Query {
   "Get a single file by its path (e.g., '/marketing/2024/hero.jpg')"
   fairuFileByPath(path: String!): FairuAsset
 
-  "Search globally in the tenant"
-  fairuSearch(page: Int, perPage: Int, search: String!, orderBy: String, orderDirection: FairuSortingDirection): FairuAssetList
+  """
+  Find an existing file by the SHA1 of its content, before uploading it.
 
-  "Get a list of files"
+  Answers with the oldest asset in the workspace that still holds those bytes
+  — never an archived, license-blocked or missing one — or null. A null is not
+  proof the content is new: the hash is written by a queued job after upload,
+  so a file that arrived moments ago may not be findable yet, and any asset
+  whose bytes were rewritten after upload (AI provenance marker, face blur)
+  carries the hash of the rewritten object rather than of what was sent.
+  """
+  fairuFileByFingerprint(fingerprint: String!): FairuAsset
+
+  "Search names, captions, descriptions and metadata values within the tenant or selected library folders. Folder selection does not grant download access."
+  fairuSearch(
+    page: Int
+    perPage: Int
+    search: String!
+
+    "Omit for workspace search. An empty list returns no files."
+    folders: [ID!]
+
+    includeDescendants: Boolean = true
+    orderBy: String
+    orderDirection: FairuSortingDirection
+  ): FairuAssetList
+
+  "Get all comments for a single file. Requires file::view permission on the tenant. Not exposed on FairuAsset."
+  fairuFileComments(file: ID!): [FairuFileComment!]
+
+  "Get a list of files (max 1000 ids)"
   fairuMultipleFiles(ids: [ID!]): [FairuAsset]
 
   "Calculate total size in bytes for a list of file IDs (max 2000)"
-  fairuFilesTotalSize(ids: [ID!]!): Int!
+  fairuFilesTotalSize(ids: [ID!]!): Float!
 
   "Get only the files for a folder"
-  fairuFiles(page: Int, perPage: Int, folder: ID): FairuAssetList
+  fairuFiles(page: Int, perPage: Int, folder: ID, search: String, filter: FairuFolderFilter): FairuAssetList
+
+  "Files ordered by name and id, with cursor pagination for large folders."
+  fairuFilesCursor(first: Int = 25, after: String, folder: ID): FairuAssetCursorList
 
   "Get the folder data (files and folder) for a folder"
   fairuFolder(page: Int, perPage: Int, folder: ID, search: String, globalSearch: Boolean, orderBy: String, orderDirection: FairuSortingDirection, onlyFolder: Boolean): FairuFolderList
@@ -829,6 +2587,77 @@ type Query {
   "Get a single copyright entry in the tenant"
   fairuCopyright(id: ID): FairuCopyright
 
+  "Get a list of tags defined in the tenant"
+  fairuTags(page: Int, perPage: Int, search: String): FairuTagList
+
+  "The label set of this workspace, in the order it was arranged in."
+  fairuLabels: [FairuLabel!]
+
+  "Get a single tag entry in the tenant"
+  fairuTag(id: ID): FairuTag
+
+  "Get the metadata blueprints defined in the tenant"
+  fairuBlueprints(page: Int, perPage: Int, search: String): FairuBlueprintList
+
+  "Get a single blueprint, by id or by handle"
+  fairuBlueprint(id: ID, handle: String): FairuBlueprint
+
+  "Get the fieldsets defined in the tenant"
+  fairuFieldsets(page: Int, perPage: Int, search: String): FairuFieldsetList
+
+  "Get a single fieldset, by id or by handle"
+  fairuFieldset(id: ID, handle: String): FairuFieldset
+
+  "Get the shared option catalogs defined in the tenant"
+  fairuCatalogs(page: Int, perPage: Int, search: String, includeFieldScoped: Boolean = false): FairuCatalogList
+
+  "Get a single catalog, by id or by handle"
+  fairuCatalog(id: ID, handle: String): FairuCatalog
+
+  """
+  The blueprints that apply to a folder — its own and everything it inherits —
+  which is what a file placed in it would get.
+  """
+  fairuFolderBlueprints(folder: ID!): [FairuAssetBlueprint!]
+
+  """
+  Find assets by their custom metadata.
+
+  Values are matched exactly, in the database, so anything written through the
+  API is findable on the next request with no reindex in between.
+  """
+  fairuFilesByMetadata(
+    filters: [FairuMetadataFilterInput!]
+
+    "Limit to one folder. Includes everything below it unless told otherwise."
+    folder: ID
+
+    "Optional library roots. Combined with folder as an intersection; an empty list returns no files."
+    folders: [ID!]
+
+    includeDescendants: Boolean = true
+
+    "True returns only assets with a required field still empty."
+    onlyIncomplete: Boolean
+
+    "Case-insensitive text search in name, caption, description and metadata values, including catalog labels."
+    search: String
+
+    page: Int
+    perPage: Int
+    orderBy: String
+    orderDirection: FairuSortingDirection
+  ): FairuAssetList
+
+  """
+  The counts behind a filter panel: every option of every select, multi-select
+  and checkbox field, with how many assets it would leave.
+  """
+  fairuMetadataFacets(filters: [FairuMetadataFilterInput!], folder: ID, folders: [ID!], includeDescendants: Boolean = true, onlyIncomplete: Boolean, search: String): [FairuMetadataFacet!]
+
+  "Get files filtered by tags (OR logic - files matching any of the given tags)"
+  fairuFilesByTag(tagIds: [ID!], tagNames: [String!], page: Int, perPage: Int, search: String, orderBy: String, orderDirection: FairuSortingDirection): FairuAssetList
+
   "Get a list of licenses defined in the tenant"
   fairuLicenses(page: Int, perPage: Int): FairuLicenseList
 
@@ -847,6 +2676,12 @@ type Query {
   "Get the information of a fairu user withing the tenant"
   fairuUser(id: ID!): FairuUser
 
+  """
+  The permissions this API key or user has in the current tenant, e.g. "file::create".
+  Needs no permission itself. `deleteFairuSubTenant` needs "tenant::delete".
+  """
+  fairuPermissions: [String!]!
+
   "Get a list of roles defined in the tenant"
   fairuRoles(page: Int, perPage: Int): FairuRoleList
 
@@ -862,6 +2697,12 @@ type Query {
   "Get a single sync disk status"
   fairuDiskStatus(id: ID!): FairuDiskStatus
 
+  "Get a list of backup targets for the tenant"
+  fairuBackups(page: Int, perPage: Int): FairuBackupList
+
+  "Get a single backup target"
+  fairuBackup(id: ID!): FairuBackup
+
   "Get a list of sync configuration for the tenant"
   fairuDmcas(page: Int, perPage: Int): FairuDmcaList
 
@@ -870,42 +2711,151 @@ type Query {
 
   "Get a list of Raku credentials (S3-compatible storage) for the tenant"
   fairuRakuCredentials: [FairuRakuCredential!]!
+
+  "Get a list of webhooks for the tenant"
+  fairuWebhooks(page: Int, perPage: Int): FairuWebhookList
+
+  "Get a single webhook"
+  fairuWebhook(id: ID!): FairuWebhook
+
+  "Get a list of sub-tenants for the current tenant"
+  fairuSubTenants: [FairuTenant!]!
+
+  "Video channels of the workspace. Empty when the feature is switched off."
+  fairuVideoChannels(page: Int, perPage: Int, search: String): FairuVideoChannelList
+
+  "A published radio station by channel ID. Read-only; never creates or starts a session."
+  fairuPublicRadioStation(id: ID!): FairuRadioStation
+
+  "Read a podcast import of this workspace. Requires channel read permission; missing and foreign IDs both return null."
+  fairuPodcastImport(id: ID!): FairuPodcastImport
+  fairuVideoChannel(id: ID!): FairuVideoChannel
+
+  "Independent radio sessions of a channel in the current workspace."
+  fairuVideoChannelRadios(channel: ID!): [FairuVideoChannelRadio!]!
+  fairuVideoChannelRadio(id: ID!): FairuVideoChannelRadio
+
+  "Read-only listener access. The opaque token can be revoked by rotating the share link."
+  fairuPublicVideoChannelRadio(token: String!): FairuVideoChannelRadio
+
+  "By slug, for a surface that addresses a channel by name rather than by id."
+  fairuVideoChannelBySlug(slug: String!): FairuVideoChannel
+
+  """
+  What goes live when, across every channel of the workspace.
+
+  The one channel read that crosses channels, because that is the question a
+  calendar answers: a fortnight's plan is spread over several shows, and a
+  per-channel list can only show part of it.
+
+  Only the episodes whose visibility *changes* inside the range — one of their
+  release dates falls in it. An episode that is simply out for the whole month
+  is not an entry; a calendar shows what happens, and a month view repeating
+  every episode ever published buries the three that matter. Both ends are
+  inclusive, and rows come back by the moment they move, earliest first.
+
+  `from` defaults to today and `to` to a month later. A range is capped at a
+  year and the answer at 250 entries, so a wide window cannot become an
+  unbounded query. Empty when the workspace does not have the feature.
+  """
+  fairuVideoChannelSchedule(from: DateTime, to: DateTime, limit: Int): [FairuVideoChannelScheduleEntry!]!
+
+  """
+  A published channel, readable without an account.
+
+  Open on purpose, the way `fairuFile` is: a CMS embedding a channel resolves
+  it before anyone has logged in. It answers exactly what a visitor to
+  `/channels/{id}` sees and nothing more — only active seasons, only active
+  episodes, only episodes whose video is still there, and none of the play
+  counts or publishing settings, which `@ownerOnly` withholds.
+
+  Null for an unpublished channel, for a workspace that has the feature
+  switched off, and for a channel that does not exist. A caller cannot tell
+  those apart on purpose.
+
+  By id only: a slug is unique inside a workspace and nowhere else, so it
+  cannot address a channel without one.
+  """
+  fairuPublicVideoChannel(id: ID!): FairuVideoChannel
+
+  """
+  The published channels of one workspace, readable without an account.
+
+  The list `fairuPublicVideoChannel` cannot offer. It addresses a channel by
+  id because a slug needs a workspace to be unique in; the same gap makes a
+  list impossible without a workspace to list, and `tenant` is what supplies
+  one. With it an app that has nobody logged in can render a shelf of channels
+  and open one by name.
+
+  Published channels only, and only the ones the workspace wants listed:
+  `exclude_from_list` is what it sets on a channel it publishes without
+  advertising, and this is an advertisement. The two queries that address a
+  channel directly still answer for such a channel, because whoever holds the
+  address was given it.
+
+  Each row answers as `fairuPublicVideoChannel` does — no play counts, no
+  publishing settings, only active seasons and only episodes whose video is
+  still there.
+
+  Empty for a workspace that does not exist, for one with the feature switched
+  off, and for an id that is not a workspace id. None of them is an error, so
+  a client can ask unconditionally and render nothing, and none of them reads
+  differently from the others.
+  """
+  fairuPublicVideoChannels(tenant: ID!, page: Int, perPage: Int, search: String): FairuVideoChannelList
+
+  """
+  One published channel of a workspace, by the name it is addressed with.
+
+  The counterpart of `fairuVideoChannelBySlug` for a caller with no account,
+  and the query `fairuPublicVideoChannel` says it cannot be: a slug is unique
+  inside a workspace and nowhere else, so `tenant` has to name the workspace
+  before the slug means anything. That is what lets a site route
+  `/podcasts/die-werkstatt` rather than carry a uuid in every link.
+
+  Null for an unpublished channel, for a workspace with the feature switched
+  off, for a slug that belongs to a different workspace, and for a slug that
+  belongs to nobody. A caller cannot tell those apart on purpose — a query
+  that answered differently for a taken slug would enumerate the names other
+  workspaces chose.
+  """
+  fairuPublicVideoChannelBySlug(tenant: ID!, slug: String!): FairuVideoChannel
 }
 
 type Mutation {
   """
   Create a new tenant (workspace) via API.
-  
+
   This mutation is designed for programmatic tenant provisioning, typically used by:
   - Partner integrations that need to create workspaces for their customers
   - Automated onboarding systems
   - White-label deployments
-  
+
   ## Authentication
-  
+
   Requires a special "provisioning token" with the `tenant::create` ability.
   This is a global permission (not tied to any existing tenant).
-  
+
   To obtain a provisioning token, contact your administrator or use the
   admin panel to generate one for your user account.
-  
+
   ## What happens on creation
-  
+
   1. A new tenant (workspace) is created with the given name
   2. The authenticated user becomes the owner with full admin rights
   3. A full-access API key is generated for the new tenant
   4. The API key is returned in the response (store it securely!)
-  
+
   ## Response
-  
+
   The mutation returns:
   - `id`: The unique tenant ID (UUID)
   - `name`: The tenant name
   - `api_key`: A full-access API key for the new tenant (shown only once!)
   - `created_at`: ISO 8601 timestamp
-  
+
   ## Example
-  
+
   ```graphql
   mutation {
     createFairuTenant(name: "My New Workspace") {
@@ -916,9 +2866,9 @@ type Mutation {
     }
   }
   ```
-  
+
   ## Important
-  
+
   The `api_key` is only shown once in this response. Store it securely!
   If lost, you'll need to generate a new one via the tenant settings.
   """
@@ -929,12 +2879,12 @@ type Mutation {
 
   """
   Update the current tenant's settings.
-  
+
   Requires the `tenant::update` permission on the current tenant.
   All fields are optional - only provided fields will be updated.
-  
+
   ## Example
-  
+
   ```graphql
   mutation {
     updateFairuTenant(
@@ -964,6 +2914,12 @@ type Mutation {
 
     "Avatar file ID"
     avatar_id: ID
+
+    "Fallback image file ID (shown when a file is not found)"
+    fallback_image_id: ID
+
+    "Fallback image file ID (shown when a file is blocked)"
+    fallback_image_blocked_id: ID
 
     "AI processing language (e.g., 'en', 'de')"
     ai_language: String
@@ -1105,6 +3061,42 @@ type Mutation {
   "Create shareable gallery link"
   createFairuGalleryShareLink(id: ID!): String
 
+  """
+  Create a sub-tenant under the current tenant.
+  The current tenant must not be a sub-tenant itself (no nesting).
+  Requires an active subscription or trial.
+  """
+  createFairuSubTenant(
+    "The name for the sub-tenant (2-255 characters)"
+    name: String!
+  ): FairuTenantCreationResult!
+
+  """
+  Detach a sub-tenant, making it a fully independent tenant.
+  The sub-tenant gets a trial period to set up its own subscription.
+  """
+  detachFairuSubTenant(
+    "The ID of the sub-tenant to detach"
+    id: ID!
+  ): FairuTenant!
+
+  """
+  Permanently delete one of the current tenant's direct sub-tenants, without a grace period.
+  Authenticate with the parent's API key, with tenant::delete permission on the parent.
+  Removes all files (including archived files), folders, galleries and memberships,
+  and revokes the sub-tenant's API keys. Users' accounts are preserved.
+  S3 originals, video versions and cached renditions are removed by queued cleanup jobs.
+  Returns true once the deletion request is durably stored and access is revoked.
+  Cleanup runs in retryable batches; file records remain until storage deletion succeeds.
+  Retrying a pending request returns true; a missing or fully deleted ID returns extensions.code: 404.
+  Other tenants receive the usual permission error. No active addon or subscription is required.
+  Parent usage statistics are refreshed; billing retains its existing period maximum rule.
+  """
+  deleteFairuSubTenant(
+    "The ID of the direct sub-tenant to permanently delete"
+    id: ID!
+  ): Boolean!
+
   "Create a sync disk entry"
   createFairuDisk(data: FairuDiskDTO!): FairuDisk
 
@@ -1113,6 +3105,15 @@ type Mutation {
 
   "Delete a disk"
   deleteFairuDisk(id: ID!): Boolean
+
+  "Create a backup target. The credentials are checked against the remote before the entry is stored."
+  createFairuBackup(data: FairuBackupDTO!): FairuBackup
+
+  "Update a backup target. Changing its folder or path re-plans the mirror from scratch; what is already at the old target is left alone."
+  updateFairuBackup(data: FairuBackupDTO!): FairuBackup
+
+  "Delete a backup target. Only the configuration goes — the files already copied stay on the target."
+  deleteFairuBackup(id: ID!): Boolean
 
   "Create a role"
   createFairuRole(data: FairuRoleDTO!): FairuRole
@@ -1138,8 +3139,20 @@ type Mutation {
   "Delete a workflow"
   deleteFairuWorkflow(id: ID!): Boolean
 
+  "Create a webhook"
+  createFairuWebhook(data: FairuWebhookDTO!): FairuWebhook
+
+  "Update a webhook"
+  updateFairuWebhook(data: FairuWebhookDTO!): FairuWebhook
+
+  "Delete webhooks"
+  deleteFairuWebhooks(ids: [ID!]!): Boolean
+
   "Update meta data for a file"
   updateFairuFile(data: FairuFileDTO!): FairuAsset
+
+  "Archive a file (permanent, cannot be undone). Archived files cannot be renamed or deleted."
+  archiveFairuFile(id: ID!): FairuAsset
 
   "Delete a single file"
   deleteFairuFile(id: ID!): Boolean
@@ -1192,6 +3205,110 @@ type Mutation {
   "Delete a copyright entry"
   deleteFairuCopyright(id: ID!, deleteAssets: Boolean, deleteLicenses: Boolean): Boolean
 
+  "Create a tag"
+  createFairuTag(data: FairuTagDTO!): FairuTag
+
+  "Update a tag"
+  updateFairuTag(data: FairuTagDTO!): FairuTag
+
+  "Delete a tag entry"
+  deleteFairuTag(id: ID!): Boolean
+
+  "Add a state to the workspace label set"
+  createFairuLabel(data: FairuLabelDTO!): FairuLabel
+
+  "Rename, recolour or reorder a label. Its handle never changes — integrations filter on it."
+  updateFairuLabel(data: FairuLabelDTO!): FairuLabel
+
+  "Remove a label from the set. Assets that wore it keep existing and lose the state."
+  deleteFairuLabel(id: ID!): Boolean
+
+  "Create a metadata blueprint"
+  createFairuBlueprint(data: FairuBlueprintDTO!): FairuBlueprint
+
+  "Update a metadata blueprint. Changing its fieldsets changes which fields every asset below it has."
+  updateFairuBlueprint(data: FairuBlueprintDTO!): FairuBlueprint
+
+  "Delete a metadata blueprint. The values collected under it are kept, not destroyed."
+  deleteFairuBlueprint(id: ID!): Boolean
+
+  "Create a fieldset"
+  createFairuFieldset(data: FairuFieldsetDTO!): FairuFieldset
+
+  "Update a fieldset"
+  updateFairuFieldset(data: FairuFieldsetDTO!): FairuFieldset
+
+  "Delete a fieldset and its fields. The values are kept."
+  deleteFairuFieldset(id: ID!): Boolean
+
+  "Add a field to a fieldset"
+  createFairuField(data: FairuFieldDTO!): FairuField
+
+  "Update a field. A type may only change where the stored values survive it."
+  updateFairuField(data: FairuFieldDTO!): FairuField
+
+  "Remove a field from its fieldset. The values recorded under it are kept and restorable."
+  deleteFairuField(id: ID!): Boolean
+
+  "Create a shared option catalog"
+  createFairuCatalog(data: FairuCatalogDTO!): FairuCatalog
+
+  "Update a catalog"
+  updateFairuCatalog(data: FairuCatalogDTO!): FairuCatalog
+
+  "Make a field's private option list available to every other field"
+  promoteFairuCatalog(id: ID!): FairuCatalog
+
+  """
+  Refresh a catalog from the URL it points at.
+
+  Answers as soon as the work is queued — the fetch is somebody else's server.
+  Read `last_sync_status` on the catalog for the result: `running`, `ok`, or
+  `failed` with `last_sync_message` saying why.
+
+  The source has to answer with a list of options, as JSON or CSV:
+
+  ```json
+  {"entries": [{"value": "de", "label": "Germany", "position": 0}]}
+  ```
+
+  A bare array works, as does a bare list of strings, and `data`/`items`/
+  `results` are accepted as wrappers. In CSV the columns are found by header
+  name, or taken as value,label,position when there is no header. Only `value`
+  is required. A source that answers with nothing usable is refused rather
+  than emptying the catalog.
+  """
+  syncFairuCatalog(id: ID!): FairuCatalog
+
+  "Delete a catalog. Refused while any of its options are in use."
+  deleteFairuCatalog(id: ID!): Boolean
+
+  "Add an option to a catalog"
+  createFairuCatalogEntry(data: FairuCatalogEntryDTO!): FairuCatalogEntry
+
+  "Update an option. Archiving retires it without touching the assets that carry it."
+  updateFairuCatalogEntry(data: FairuCatalogEntryDTO!): FairuCatalogEntry
+
+  "Delete an option. Refused while in use unless force is given, which detaches the values first."
+  deleteFairuCatalogEntry(id: ID!, force: Boolean): Boolean
+
+  """
+  Write the same metadata to many assets at once.
+
+  Returns the number of assets updated. Refused as a whole if any value is
+  invalid for its field, so a bad option cannot leave half a selection written.
+  """
+  updateFairuFilesMetadata(ids: [ID!]!, metadata: [FairuFileMetadataInput!]!): Int
+
+  """
+  Set the visible watermark of many assets at once: `true` on, `false` off,
+  `null` inherit from the folder or workspace. Returns the number of assets.
+
+  Refused as a whole if any asset may not be updated. At most 2000 ids.
+  Requires the visible watermark add-on.
+  """
+  setFairuWatermark(ids: [ID!]!, value: Boolean): Int
+
   "Create a license"
   createFairuLicense(data: FairuLicenseDTO!): FairuLicense
 
@@ -1219,6 +3336,17 @@ type Mutation {
   "Generate HMAC access signatures for private files"
   createFairuFileAccessSignature(ids: [ID!]!, valid_for_minutes: Int): [FairuFileAccessSignature!]!
 
+  """
+  Make a single asset public or private.
+
+  The write half of the S3 gateway's ACL support: `Storage::setVisibility()`
+  reaches this through PutObjectAcl. Requires the `file::update` permission.
+
+  Turning an asset private evicts it from the proxy cache, so the change takes
+  effect immediately rather than after the cached copy expires.
+  """
+  setFairuFileVisibility(id: ID!, private: Boolean!): FairuAsset
+
   "Create Raku credentials (S3-compatible storage) for the tenant"
   createFairuRakuCredential(name: String, bucket: String, permissions: [String!]!): FairuRakuCredentialWithSecret!
 
@@ -1242,14 +3370,14 @@ type Mutation {
 
   """
   Get the proxy URL for a file by its path (no authentication required).
-  
+
   Returns null if:
   - The tenant or file doesn't exist
   - The file is private
   - The file has errors (if block_files_with_error is enabled)
-  
+
   ## Example
-  
+
   ```graphql
   mutation {
     fairuFileUrlByPath(
@@ -1283,8 +3411,85 @@ type Mutation {
     "Image quality (1-100)"
     quality: Int
 
-    "Video version (LOW, MEDIUM, HIGH)"
+    "Video version (LOW, MEDIUM, HIGH, P720, P1080)"
     version: FairuAssetVideoVersions
   ): String
-}
+  createFairuVideoChannel(input: FairuVideoChannelInput!): FairuVideoChannel
+  updateFairuVideoChannel(id: ID!, input: FairuVideoChannelInput!): FairuVideoChannel
 
+  "Start or restart the channel's shared playlist clock. Requires channel update permission."
+  startFairuVideoChannelPlaylist(id: ID!, shuffle: Boolean, seed: String, loop: Boolean = true): FairuVideoChannelPlayback
+
+  "Stop the channel playlist for every listener. Requires channel update permission."
+  stopFairuVideoChannelPlaylist(id: ID!): Boolean!
+
+  """
+  Create an independent room radio; encoding is queued once per source. Poll until ready.
+
+  Needs an AUDIO or RADIO channel with `active` and `playlist_enabled` set. To play a
+  folder of audio files, create that channel with its `folder_id`, import the files with
+  `syncFairuVideoChannelFiles`, then start the radio. It loops unless `loop` is false.
+
+  Reuse the channel for further radios: encoded tracks and overlaps belong to the files, so a
+  radio with the same tracks, order and crossfade plays at once. To prepare a channel ahead of
+  time, start a radio with `autoplay: false` and follow `preparation_done`.
+  """
+  startFairuVideoChannelRadio(channel: ID!, input: FairuVideoChannelRadioInput!): FairuVideoChannelRadio!
+
+  "Commands require the latest revision. Reload stream_url whenever revision changes."
+  controlFairuVideoChannelRadio(id: ID!, command: FairuRadioCommand!, revision: Int!, position_seconds: Float): FairuVideoChannelRadio!
+
+  """
+  Change the crossfade of a radio. A running RADIO channel adopts it after the current track;
+  follow `program_update`. A shuffled radio cannot crossfade. A radio of an AUDIO channel can only be changed while it is preparing.
+  Requires channel update permission.
+  """
+  updateFairuVideoChannelRadio(
+    id: ID!
+
+    "0 switches the crossfade off."
+    crossfade_seconds: Int!
+  ): FairuVideoChannelRadio!
+
+  "Import at most 100 ready source-folder files. Requires channel update permission."
+  syncFairuVideoChannelFiles(channel: ID!, limit: Int = 50): Int!
+  updateFairuVideoChannelEpisode(channel: ID!, id: ID!, input: FairuVideoChannelEpisodeUpdateInput!): FairuVideoChannelEpisode
+  deleteFairuVideoChannel(id: ID!): Boolean
+  createFairuVideoChannelSeason(channel: ID!, input: FairuVideoChannelSeasonInput!): FairuVideoChannelSeason
+  createFairuVideoChannelEpisode(season: ID!, input: FairuVideoChannelEpisodeInput!): FairuVideoChannelEpisode
+
+  """
+  Import a podcast from its RSS feed as an audio channel with episodes.
+
+  `url` is the feed, or a podigee.io podcast address — those resolve to their
+  feed and import identically. Running it again on the same feed updates the
+  channel it already made instead of creating a second one: episodes are
+  matched on the feed's own `<guid>`.
+
+  Answers with the import, not with the channel. The feed belongs to somebody
+  else's server, so the work is queued and this returns as soon as it is —
+  query `fairuPodcastImport(id: ...)` for `status`, and for `message` when that is `failed`.
+  """
+  importFairuPodcast(url: String!): FairuPodcastImport
+
+  """
+  Purge the delivery cache for files of this workspace.
+
+  The API half of the /cache page, for the caller that needs it most: a CMS
+  that has just replaced the bytes behind an id knows exactly which files went
+  stale, and until now could do nothing with that.
+
+  Answers as soon as the purges are queued, not when the edges are cold — the
+  work is a job per file. `queued` is what was found and dispatched, `missing`
+  is everything else: an id that does not exist, and an id belonging to another
+  workspace, which read the same on purpose.
+
+  Rotates each file's etag along the way, so a CDN that kept the response
+  revalidates into a miss rather than being told its copy is still good.
+
+  Up to 50 ids, refused rather than truncated above that. Requires
+  `cache::purge` — its own permission because a purge is cheap to ask for and
+  expensive to serve.
+  """
+  purgeFairuCache(ids: [ID!]!): FairuCachePurgeResult
+}

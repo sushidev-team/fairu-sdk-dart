@@ -26,8 +26,6 @@ class TenantOperations {
           custom_domain
           custom_domain_verified
           custom_domain_status
-          webhook_url
-          webhook_type
           created_at
           updated_at
           trial_ends_at

@@ -57,7 +57,18 @@ class UploadResult {
 class UploadOperations {
   final FairuClient _client;
 
-  UploadOperations(this._client);
+  final http.Client _transport;
+  UploadOperations(this._client, {http.Client? transport})
+      : _transport = transport ?? http.Client();
+
+  void close() => _transport.close();
+
+  Future<void> _sync(String url) async {
+    final result = await _transport.get(Uri.parse(url));
+    if (result.statusCode < 200 || result.statusCode >= 300) {
+      throw FairuError('Upload synchronization failed');
+    }
+  }
 
   /// Simple file upload.
   ///
@@ -155,40 +166,27 @@ class UploadOperations {
     // Upload file
     onStatusChange?.call(UploadStatus.uploading);
 
-    Uint8List fileBytes;
-    String contentType;
-
-    if (file is File) {
-      fileBytes = await file.readAsBytes();
-      contentType = uploadResult.mime ?? 'application/octet-stream';
-    } else {
-      fileBytes = file as Uint8List;
-      contentType = uploadResult.mime ?? 'application/octet-stream';
-    }
-
-    // Use streamed request for progress tracking
-    final request = http.Request('PUT', Uri.parse(uploadResult.uploadUrl!));
-    request.headers['Content-Type'] = contentType;
-    request.bodyBytes = fileBytes;
-
-    final response = await http.Client().send(request);
-
-    // Report 100% progress
-    onProgress?.call(UploadProgress(
-      loaded: fileBytes.length,
-      total: fileBytes.length,
-      percentage: 100.0,
-    ));
+    final stream = file is File
+        ? file.openRead()
+        : Stream<List<int>>.value(file as Uint8List);
+    final request =
+        _UploadRequest(Uri.parse(uploadResult.uploadUrl!), stream, fileSize);
+    request.headers['Content-Type'] =
+        uploadResult.mime ?? 'application/octet-stream';
+    final response = await _transport.send(request);
+    await response.stream.drain<void>();
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
       onStatusChange?.call(UploadStatus.failed);
       throw FairuError('Upload failed with status ${response.statusCode}');
     }
 
+    onProgress?.call(
+        UploadProgress(loaded: fileSize, total: fileSize, percentage: 100));
     // Sync if sync URL is provided
     if (uploadResult.syncUrl != null) {
       onStatusChange?.call(UploadStatus.syncing);
-      await http.get(Uri.parse(uploadResult.syncUrl!));
+      await _sync(uploadResult.syncUrl!);
     }
 
     onStatusChange?.call(UploadStatus.completed);
@@ -259,6 +257,7 @@ class UploadOperations {
     }
 
     return MultipartUploadSession(
+      transport: _transport,
       client: _client,
       fileId: data['id'] as String,
       uploadId: data['uploadId'] as String,
@@ -292,6 +291,7 @@ class MultipartPart {
 /// Session for managing a multipart upload.
 class MultipartUploadSession {
   final FairuClient client;
+  final http.Client? transport;
   final String fileId;
   final String uploadId;
   final int partSize;
@@ -309,6 +309,7 @@ class MultipartUploadSession {
     required this.partSize,
     this.totalParts,
     this.syncUrl,
+    this.transport,
     required this.parts,
   });
 
@@ -348,7 +349,7 @@ class MultipartUploadSession {
       throw FairuError('Upload was aborted');
     }
 
-    final response = await http.put(
+    final response = await (transport?.put ?? http.put)(
       Uri.parse(part.uploadUrl),
       body: data,
       headers: {'Content-Type': 'application/octet-stream'},
@@ -406,7 +407,10 @@ class MultipartUploadSession {
     // Sync if sync URL is provided
     final resultSyncUrl = data['sync_url'] as String?;
     if (resultSyncUrl != null) {
-      await http.get(Uri.parse(resultSyncUrl));
+      final sync = await (transport?.get ?? http.get)(Uri.parse(resultSyncUrl));
+      if (sync.statusCode < 200 || sync.statusCode >= 300) {
+        throw FairuError('Upload synchronization failed');
+      }
     }
 
     return UploadResult.fromJson(data);
@@ -428,5 +432,17 @@ class MultipartUploadSession {
     });
 
     return result.data?['abortFairuMultipartUpload'] as bool? ?? false;
+  }
+}
+
+class _UploadRequest extends http.BaseRequest {
+  final Stream<List<int>> _bytes;
+  _UploadRequest(Uri url, this._bytes, int size) : super('PUT', url) {
+    contentLength = size;
+  }
+  @override
+  http.ByteStream finalize() {
+    super.finalize();
+    return http.ByteStream(_bytes);
   }
 }

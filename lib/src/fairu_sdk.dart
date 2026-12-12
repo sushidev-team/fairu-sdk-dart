@@ -1,3 +1,6 @@
+import 'package:http/http.dart' as http;
+import 'operations/api_operations.dart';
+export 'operations/api_operations.dart';
 import 'client/fairu_client.dart';
 import 'client/config.dart';
 import 'operations/asset_operations.dart';
@@ -61,14 +64,22 @@ class FairuSdk {
   late final TenantOperations tenant;
   late final UploadOperations upload;
 
-  FairuSdk({required this.config}) : _client = FairuClient(config: config) {
+  late final ApiOperations api;
+
+  /// Supplied transports are owned by the SDK. Use separate clients for pre-signed uploads.
+  FairuSdk(
+      {required this.config,
+      http.Client? httpClient,
+      http.Client? uploadClient})
+      : _client = FairuClient(config: config, httpClient: httpClient) {
+    api = ApiOperations(_client);
     assets = AssetOperations(_client);
     folders = FolderOperations(_client);
     galleries = GalleryOperations(_client);
     copyrights = CopyrightOperations(_client);
     licenses = LicenseOperations(_client);
     tenant = TenantOperations(_client);
-    upload = UploadOperations(_client);
+    upload = UploadOperations(_client, transport: uploadClient);
   }
 
   /// Get the underlying GraphQL client.
@@ -90,6 +101,11 @@ class FairuSdk {
   }) async {
     final result = await _client.mutate(document, variables: variables);
     return result.data;
+  }
+
+  void close() {
+    upload.close();
+    _client.close();
   }
 
   /// Clear the cache.

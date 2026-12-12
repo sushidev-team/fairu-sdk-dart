@@ -1,0 +1,8 @@
+{
+  "source_url": "https://api.fairu.app/schema.graphql",
+  "source_sha256": "5bd44368ac5e4cdccbf27c98d0f8daef47a6db5dcfdf1829598eff0360b575dd",
+  "note": "Public SDL with missing federation @key definition supplied and trailing whitespace removed.",
+  "operations": 168,
+  "queries": 64,
+  "mutations": 104
+}
